@@ -6,7 +6,8 @@
 const ALARM_NAME = 'CONTINEO_AUTO_SYNC';
 
 chrome.runtime.onInstalled.addListener(async () => {
-  console.log('[Contineo Attendance Collector] Service worker initialized v1.3.0.');
+  const manifestVersion = chrome.runtime.getManifest().version;
+  console.log(`[Contineo Attendance Collector] Service worker initialized v${manifestVersion}.`);
   
   // Default configuration
   const defaults = {
@@ -26,6 +27,10 @@ chrome.runtime.onInstalled.addListener(async () => {
       toSet[key] = val;
     }
   }
+  // Migrate legacy Render backend URL to Vercel
+  if (stored.backendUrl && stored.backendUrl.includes('onrender.com')) {
+    toSet.backendUrl = 'https://conti-attnd.vercel.app';
+  }
   if (Object.keys(toSet).length > 0) {
     await chrome.storage.local.set(toSet);
   }
@@ -38,6 +43,16 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
 
   await chrome.action.setBadgeText({ text: '' });
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  const stored = await chrome.storage.local.get(['autoSyncEnabled', 'autoSyncInterval']);
+  if (stored.autoSyncEnabled) {
+    chrome.alarms.create(ALARM_NAME, {
+      periodInMinutes: parseInt(stored.autoSyncInterval || 30, 10)
+    });
+  }
+  checkGitHubForUpdate();
 });
 
 // Update badge when a Contineo tab becomes active
@@ -80,7 +95,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'AUTO_DETECTED_PAGE_SYNC') {
-    handleAutoDetectedSync(message.report, sender.tab).then(sendResponse);
+    handleAutoDetectedSync(message.report, sender.tab)
+      .then(sendResponse)
+      .catch(err => {
+        console.error('[Page Auto-Sync] Unhandled error:', err);
+        sendResponse({ success: false, error: err.message || 'Auto-sync error' });
+      });
     return true; // Keep channel open for async response
   }
 });
@@ -130,12 +150,20 @@ async function handleAutoDetectedSync(report, tab) {
   }
 
   if (res && res.ok) {
+    const publishResult = await res.json().catch(() => ({}));
     console.log(`[Page Auto-Sync] Successfully published ${validStudents.length} students at ${new Date().toLocaleTimeString()}`);
     await chrome.storage.local.remove(['offlinePendingPayload']);
     await chrome.storage.local.set({
       lastAutoSyncTimestamp: new Date().toISOString(),
       lastSyncCount: validStudents.length,
-      lastReport: report
+      lastReport: {
+        timestamp: new Date().toISOString(),
+        processed: publishResult.totalProcessed || validStudents.length,
+        successful: publishResult.successfulRecords || validStudents.length,
+        duplicates: publishResult.duplicatesHandled || 0,
+        failed: publishResult.failedRecords || 0,
+        students: validStudents
+      }
     });
 
     // Visual badge confirmation
@@ -190,30 +218,53 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     // Flush any pending offline queue first
     await flushOfflineQueue(backendUrl, proctorToken);
 
-    // Find any open Contineo tab
+    // Find all open Contineo tabs
     const tabs = await chrome.tabs.query({});
-    const targetTab = tabs.find(t => 
-      t.url && (t.url.includes('contineo.in') || t.url.includes('contineo-sims-fixture') || t.url.includes('/fixture'))
+    const candidateTabs = tabs.filter(t => 
+      t.url && (t.url.includes('contineo.in') || t.url.includes('contineo-sims-fixture') || t.url.includes('/fixture') || t.url.startsWith('file://'))
     );
 
-    if (!targetTab) {
+    if (candidateTabs.length === 0) {
       console.log('[Auto-Sync] No active Contineo SIMS tab open in browser. Skipping this cycle.');
       return;
     }
 
-    console.log(`[Auto-Sync] Found eligible tab (${targetTab.id}): ${targetTab.url}`);
+    let syncedFromTab = false;
 
-    // Request extraction from content script
-    chrome.tabs.sendMessage(targetTab.id, { action: 'EXTRACT_ATTENDANCE' }, async (response) => {
-      if (chrome.runtime.lastError || !response || !response.report || !response.report.students.length) {
-        console.warn('[Auto-Sync] Tab not on attendance roster or extraction returned empty.');
-        return;
+    for (const targetTab of candidateTabs) {
+      console.log(`[Auto-Sync] Checking eligible tab (${targetTab.id}): ${targetTab.url}`);
+
+      const response = await new Promise((resolve) => {
+        chrome.tabs.sendMessage(targetTab.id, { action: 'EXTRACT_ATTENDANCE' }, async (res) => {
+          if (chrome.runtime.lastError) {
+            try {
+              await chrome.scripting.executeScript({
+                target: { tabId: targetTab.id, allFrames: true },
+                files: ['content.js']
+              });
+              setTimeout(() => {
+                chrome.tabs.sendMessage(targetTab.id, { action: 'EXTRACT_ATTENDANCE' }, (retryRes) => {
+                  resolve(chrome.runtime.lastError ? null : retryRes);
+                });
+              }, 200);
+            } catch (injectErr) {
+              resolve(null);
+            }
+            return;
+          }
+          resolve(res);
+        });
+      });
+
+      if (!response || !response.report || !response.report.students || !response.report.students.length) {
+        console.warn(`[Auto-Sync] Tab ${targetTab.id} not on attendance roster or extraction returned empty.`);
+        continue;
       }
 
       const { students, diagnostics } = response.report;
       const validStudents = students.filter(s => s.usn && Array.isArray(s.subjects) && s.subjects.length > 0);
 
-      if (validStudents.length === 0) return;
+      if (validStudents.length === 0) continue;
 
       const payload = {
         proctorId: 'proctor-bitm-cse-01',
@@ -223,6 +274,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
         students: validStudents,
         diagnostics: {
           autoSync: true,
+          trigger: 'periodic_alarm',
           totalDetected: diagnostics?.totalSectionsDetected || validStudents.length
         }
       };
@@ -242,12 +294,21 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       }
 
       if (res && res.ok) {
+        const publishResult = await res.json().catch(() => ({}));
         console.log(`[Auto-Sync] Successfully synced ${validStudents.length} students at ${new Date().toLocaleTimeString()}`);
         
         await chrome.storage.local.remove(['offlinePendingPayload']);
         await chrome.storage.local.set({
           lastAutoSyncTimestamp: new Date().toISOString(),
-          lastSyncCount: validStudents.length
+          lastSyncCount: validStudents.length,
+          lastReport: {
+            timestamp: new Date().toISOString(),
+            processed: publishResult.totalProcessed || validStudents.length,
+            successful: publishResult.successfulRecords || validStudents.length,
+            duplicates: publishResult.duplicatesHandled || 0,
+            failed: publishResult.failedRecords || 0,
+            students: validStudents
+          }
         });
 
         // Show brief visual feedback on badge
@@ -257,6 +318,8 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
           await chrome.action.setBadgeText({ text: 'ON' });
           await chrome.action.setBadgeBackgroundColor({ color: '#2563eb' });
         }, 5000);
+        syncedFromTab = true;
+        break;
       } else if (!res || res.status >= 500 || [401, 403, 404, 408, 429].includes(res.status)) {
         console.warn(`[Auto-Sync] Server returned ${res ? 'HTTP ' + res.status : 'network error'}, caching to offline queue.`);
         await chrome.storage.local.set({
@@ -269,10 +332,16 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
         });
         await chrome.action.setBadgeText({ text: 'WAIT' });
         await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
+        syncedFromTab = true;
+        break;
       } else {
         console.warn(`[Auto-Sync] Publish rejected by server (HTTP ${res.status}). Discarding rejected payload.`);
       }
-    });
+    }
+
+    if (!syncedFromTab) {
+      console.log('[Auto-Sync] Checked candidate tabs, none had extractable attendance tables.');
+    }
 
   } catch (err) {
     console.error('[Auto-Sync Error]:', err);
@@ -326,5 +395,39 @@ async function flushOfflineQueue(backendUrl, proctorToken) {
     }
   } catch (err) {
     console.warn('[Auto-Sync Worker] Offline flush deferred:', err.message);
+  }
+}
+
+function compareVersions(a, b) {
+  const pa = String(a || '0').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').split('.').map(n => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const na = pa[i] || 0;
+    const nb = pb[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
+
+async function checkGitHubForUpdate() {
+  try {
+    const localVersion = chrome.runtime.getManifest().version || '0.0.0';
+    const res = await fetch(
+      'https://raw.githubusercontent.com/bkeshava636-dot/conti-attnd/main/extension/manifest.json',
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (remote?.version && compareVersions(remote.version, localVersion) > 0) {
+      await chrome.storage.local.set({ updateAvailableVersion: remote.version });
+      await chrome.action.setBadgeText({ text: 'UPD' });
+      await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
+    } else {
+      await chrome.storage.local.remove(['updateAvailableVersion']);
+    }
+  } catch (e) {
+    // Ignore network errors
   }
 }

@@ -526,11 +526,15 @@
   /**
    * Display a non-intrusive floating toast notification on the Contineo webpage
    */
-  function showInPageToast(count, queuedOffline = false) {
+  function showInPageToast(count, queuedOffline = false, errorMsg = null) {
     if (typeof document === 'undefined') return;
 
     const existing = document.getElementById('contineo-autosync-toast');
     if (existing) existing.remove();
+
+    const isError = Boolean(errorMsg);
+    const borderColor = isError ? '#ef4444' : (queuedOffline ? '#f59e0b' : '#10b981');
+    const titleColor = isError ? '#f87171' : (queuedOffline ? '#fbbf24' : '#34d399');
 
     const toast = document.createElement('div');
     toast.id = 'contineo-autosync-toast';
@@ -544,7 +548,7 @@
       gap: 12px;
       background: #0f172a;
       color: #f8fafc;
-      border: 1px solid ${queuedOffline ? '#f59e0b' : '#10b981'};
+      border: 1px solid ${borderColor};
       border-radius: 10px;
       padding: 11px 16px;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
@@ -557,16 +561,18 @@
       pointer-events: auto;
     `;
 
-    const icon = queuedOffline ? '⏳' : '⚡';
-    const title = queuedOffline ? 'Attendance Queued Offline' : 'Attendance Auto-Synced';
-    const subtext = queuedOffline 
-      ? `${count} students stored locally. Will upload when back online.`
-      : `${count} students updated on BITM Attendance Tracker.`;
+    const icon = isError ? '⚠️' : (queuedOffline ? '⏳' : '⚡');
+    const title = isError ? 'Auto-Sync Failed' : (queuedOffline ? 'Attendance Queued Offline' : 'Attendance Auto-Synced');
+    const subtext = isError
+      ? errorMsg
+      : (queuedOffline
+        ? `${count} students stored locally. Will upload when back online.`
+        : `${count} students updated on BITM Attendance Tracker.`);
 
     toast.innerHTML = `
       <div style="font-size: 18px; line-height: 1;">${icon}</div>
       <div style="display: flex; flex-direction: column; gap: 2px;">
-        <div style="font-weight: 700; color: ${queuedOffline ? '#fbbf24' : '#34d399'}; font-size: 12px; letter-spacing: 0.3px;">${title}</div>
+        <div style="font-weight: 700; color: ${titleColor}; font-size: 12px; letter-spacing: 0.3px;">${title}</div>
         <div style="color: #94a3b8; font-size: 11px;">${subtext}</div>
       </div>
       <button id="contineo-autosync-close" style="
@@ -666,13 +672,35 @@
         report
       }, (res) => {
         btn.remove();
+        if (chrome.runtime.lastError) {
+          showInPageToast(0, false, chrome.runtime.lastError.message);
+          return;
+        }
         if (res && res.success) {
           showInPageToast(res.count, res.queuedOffline);
+        } else {
+          showInPageToast(0, false, (res && res.error) || 'Failed to sync attendance');
         }
       });
     });
 
     document.body.appendChild(btn);
+  }
+
+  /**
+   * Only auto-sync on Contineo portals, test fixtures, or local HTML files
+   * (avoid re-scraping the attendance tracker web dashboard itself).
+   */
+  function isContineoSyncEligiblePage() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const href = window.location.href || '';
+    const protocol = window.location.protocol || '';
+    return (
+      href.includes('contineo.in') ||
+      href.includes('contineo-sims-fixture') ||
+      href.includes('/fixture') ||
+      protocol === 'file:'
+    );
   }
 
   /**
@@ -683,6 +711,7 @@
 
   async function checkAndAutoSync() {
     if (isAutoSyncing) return;
+    if (!isContineoSyncEligiblePage()) return;
     if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
 
     try {
@@ -737,18 +766,37 @@
         }
 
         if (res && res.success) {
-          try {
-            sessionStorage.setItem('contineo_autosync_sig', signature);
-            sessionStorage.setItem('contineo_autosync_time', now.toString());
-          } catch (e) {}
-
+          if (!res.queuedOffline) {
+            try {
+              sessionStorage.setItem('contineo_autosync_sig', signature);
+              sessionStorage.setItem('contineo_autosync_time', now.toString());
+            } catch (e) {}
+          }
           showInPageToast(res.count, res.queuedOffline);
+        } else if (res && res.error) {
+          console.warn('[Contineo Extension] Auto-sync rejected:', res.error);
+          showInPageToast(0, false, res.error);
         }
       });
     } catch (err) {
       isAutoSyncing = false;
       console.warn('[Contineo Extension] Auto-detect error:', err);
     }
+  }
+
+  // React immediately when Auto-Sync toggle is changed in popup
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'local' && changes.pageAutoSyncEnabled) {
+        if (changes.pageAutoSyncEnabled.newValue !== false) {
+          try {
+            sessionStorage.removeItem('contineo_autosync_sig');
+            sessionStorage.removeItem('contineo_autosync_time');
+          } catch (e) {}
+        }
+        checkAndAutoSync();
+      }
+    });
   }
 
   // Trigger auto-detection on page load and SPA DOM mutations

@@ -4,6 +4,12 @@
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
+  // Display live manifest version tag
+  const versionTag = document.getElementById('extension-version-tag');
+  if (versionTag && chrome?.runtime?.getManifest) {
+    versionTag.textContent = `v${chrome.runtime.getManifest().version}`;
+  }
+
   // DOM Elements
   const statusPortal = document.getElementById('status-portal');
   const dotPortal = document.getElementById('dot-portal');
@@ -98,7 +104,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     'lastAutoSyncTimestamp',
     'lastSyncCount'
   ]);
-  if (stored.backendUrl) config.backendUrl = stored.backendUrl;
+  if (stored.backendUrl) {
+    config.backendUrl = stored.backendUrl.includes('onrender.com')
+      ? 'https://conti-attnd.vercel.app'
+      : stored.backendUrl;
+    if (stored.backendUrl.includes('onrender.com')) {
+      await chrome.storage.local.set({ backendUrl: config.backendUrl });
+    }
+  }
   if (stored.proctorToken) config.proctorToken = stored.proctorToken;
 
   inputBackendUrl.value = config.backendUrl;
@@ -158,6 +171,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Check Offline Queue
   await checkOfflineQueueCard();
+
+  // Check GitHub for newer extension version
+  checkGitHubUpdate();
 
   // Event Listeners
   btnCollect.addEventListener('click', handleOneClickWorkflow);
@@ -448,7 +464,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       chrome.tabs.sendMessage(tabId, { action: 'PING' }, (res) => {
         if (chrome.runtime.lastError || !res || res.status !== 'PONG') {
           chrome.scripting.executeScript({
-            target: { tabId },
+            target: { tabId, allFrames: true },
             files: ['content.js']
           }, () => {
             setTimeout(resolve, 150);
@@ -842,6 +858,47 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (report.students && report.students.length > 0) {
       renderRecordsList(report.students);
+    }
+  }
+
+  function compareVersions(a, b) {
+    const pa = String(a || '0').split('.').map(n => parseInt(n, 10) || 0);
+    const pb = String(b || '0').split('.').map(n => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const na = pa[i] || 0;
+      const nb = pb[i] || 0;
+      if (na > nb) return 1;
+      if (na < nb) return -1;
+    }
+    return 0;
+  }
+
+  async function checkGitHubUpdate() {
+    try {
+      const localVersion = chrome?.runtime?.getManifest?.().version || '0.0.0';
+      const res = await fetch(
+        'https://raw.githubusercontent.com/bkeshava636-dot/conti-attnd/main/extension/manifest.json',
+        { cache: 'no-store', signal: AbortSignal.timeout(4000) }
+      );
+      if (!res.ok) return;
+      const remoteManifest = await res.json();
+      if (remoteManifest?.version && compareVersions(remoteManifest.version, localVersion) > 0) {
+        const banner = document.getElementById('github-update-banner');
+        const title = document.getElementById('update-banner-title');
+        const btn = document.getElementById('btn-download-update');
+        if (title) title.textContent = `Update Available: v${remoteManifest.version}`;
+        if (banner) banner.classList.remove('hidden');
+        if (btn) {
+          btn.onclick = () => {
+            chrome.tabs.create({
+              url: 'https://github.com/bkeshava636-dot/conti-attnd/raw/main/contineo-attendance-collector.zip'
+            });
+          };
+        }
+      }
+    } catch (e) {
+      // Offline or GitHub unreachable; skip silently
     }
   }
 });

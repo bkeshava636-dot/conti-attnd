@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Contineo Attendance Collector",
-  "version": "1.5.0",
-  "update_url": "https://contineo-attendance-tracker.onrender.com/updates.xml",
+  "version": "1.5.2",
+  "update_url": "https://conti-attnd.vercel.app/updates.xml",
   "description": "Automated attendance extraction, auto-sync, and publishing for BITM Contineo Proctor Portal.",
   "permissions": [
     "activeTab",
@@ -15,6 +15,7 @@
     "*://*.contineo.in/*",
     "https://*.vercel.app/*",
     "https://*.onrender.com/*",
+    "https://raw.githubusercontent.com/*",
     "http://localhost/*",
     "http://127.0.0.1/*",
     "file:///*"
@@ -49,7 +50,8 @@
         "file:///*"
       ],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ]
 }

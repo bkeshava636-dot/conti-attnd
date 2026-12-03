@@ -16,7 +16,7 @@
         <div>
           <div class="brand-title-wrap">
             <span class="brand-title">Contineo Sync</span>
-            <span class="brand-sims-tag">v1.4</span>
+            <span class="brand-sims-tag" id="extension-version-tag">v1.5.2</span>
           </div>
           <p class="brand-subtitle">Department of CSE</p>
         </div>
@@ -46,6 +46,15 @@
         </button>
       </div>
     </header>
+
+    <!-- GitHub Update Banner (Shown automatically when newer version is pushed to GitHub) -->
+    <div id="github-update-banner" class="update-banner hidden">
+      <div class="update-banner-text">
+        <strong id="update-banner-title">Update Available</strong>
+        <span id="update-banner-desc">Extract over extension folder &amp; click Reload.</span>
+      </div>
+      <button id="btn-download-update" class="btn-update-download" type="button">Get Zip</button>
+    </div>
 
     <!-- Unified Minimal Status & Detection Card -->
     <div class="detection-card">
@@ -211,7 +220,7 @@
 
     <!-- Compact Footer -->
     <footer class="app-footer">
-      <a href="https://contineo-attendance-tracker.onrender.com" target="_blank" class="footer-link">
+      <a href="https://conti-attnd.vercel.app" target="_blank" class="footer-link">
         Open Web Portal ↗
       </a>
       <a href="https://bitm.contineo.in" target="_blank" class="footer-link-secondary">
@@ -228,7 +237,7 @@
         </div>
         <div class="form-group">
           <label for="input-backend-url">Cloud Server URL</label>
-          <input type="text" id="input-backend-url" placeholder="https://contineo-attendance-tracker.onrender.com" />
+          <input type="text" id="input-backend-url" placeholder="https://conti-attnd.vercel.app" />
         </div>
         <div class="form-group">
           <label for="input-proctor-token">Proctor Security Passkey</label>

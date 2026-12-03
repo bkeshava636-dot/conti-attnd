@@ -40,7 +40,12 @@ app.get('/fixture', (req, res) => {
 
 // Self-Hosted Extension Auto-Update Manifest (Option B)
 app.get('/updates.xml', (req, res) => {
-  const version = '1.5.0';
+  let version = '1.5.1';
+  try {
+    const manifestPath = path.join(__dirname, '..', '..', 'extension', 'manifest.json');
+    const manifest = JSON.parse(require('fs').readFileSync(manifestPath, 'utf8'));
+    if (manifest.version) version = manifest.version;
+  } catch (e) {}
   const protocol = req.headers['x-forwarded-proto'] || req.protocol;
   const host = req.get('host');
   const baseUrl = `${protocol}://${host}`;
