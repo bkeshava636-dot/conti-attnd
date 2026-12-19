@@ -20,18 +20,18 @@
   }
 
   html.dark {
-    --color-stone: 15 22 19;          /* #0F1613 */
-    --color-paper: 22 32 27;          /* #16201B */
-    --color-sand: 30 43 37;           /* #1E2B25 */
-    --color-hairline: 38 54 46;       /* #26362E */
-    --color-ink: 244 241 234;         /* #F4F1EA */
-    --color-ink-soft: 163 175 167;    /* #A3AFA7 */
-    --color-pass: 24 34 29;           /* #18221D (consistent forest pass card) */
+    --color-stone: 9 13 11;           /* #090D0B deep obsidian-pine canvas */
+    --color-paper: 18 26 22;          /* #121A16 elevated card surface */
+    --color-sand: 27 38 32;           /* #1B2620 subtle hover / inner pill */
+    --color-hairline: 43 60 51;       /* #2B3C33 crisp visible borders */
+    --color-ink: 245 242 235;         /* #F5F2EB warm off-white text */
+    --color-ink-soft: 162 176 167;    /* #A2B0A7 readable muted text */
+    --color-pass: 26 44 35;           /* #1A2C23 distinct forest pass surface */
     --color-pass-text: 255 255 255;   /* #FFFFFF */
-    --color-sage: 116 198 157;        /* #74C69D */
-    --color-sage-soft: 25 53 41;      /* #193529 */
-    --color-ochre: 245 199 126;       /* #F5C77E */
-    --color-ochre-soft: 58 40 13;     /* #3A280D */
+    --color-sage: 116 198 157;        /* #74C69D vibrant calm sage */
+    --color-sage-soft: 20 50 37;      /* #143225 deep emerald pill bg */
+    --color-ochre: 251 191 104;       /* #FBBF68 crisp warm amber */
+    --color-ochre-soft: 44 31 12;     /* #2C1F0C rich dark amber tint */
     color-scheme: dark;
   }
 
@@ -67,6 +67,25 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Enhanced Dark Mode Depth & Surface Separation */
+  html.dark .bg-pass {
+    background-image: linear-gradient(145deg, #21372C 0%, #15241D 100%);
+    border-color: rgba(116, 198, 157, 0.24);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(230, 242, 236, 0.08);
+  }
+
+  html.dark .shadow-pill {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  html.dark .shadow-card {
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  html.dark .bg-paper {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.015) 0%, rgba(255, 255, 255, 0) 100%);
   }
 }
 

@@ -1,19 +1,20 @@
 /* Contineo Sync — Pocket Pass Theme (Light-first + Dark Forest mode) */
 :root {
-  --bg-stone: #0F1613;
-  --bg-paper: #16201B;
-  --bg-sand: #1E2B25;
-  --border-hairline: #26362E;
-  --text-ink: #F4F1EA;
-  --text-soft: #A3AFA7;
-  --pass-bg: #18221D;
+  --bg-stone: #090D0B;
+  --bg-paper: #121A16;
+  --bg-sand: #1B2620;
+  --border-hairline: #2B3C33;
+  --text-ink: #F5F2EB;
+  --text-soft: #A2B0A7;
+  --pass-bg: #1A2C23;
+  --pass-border: rgba(116, 198, 157, 0.24);
   --pass-text: #FFFFFF;
   --pass-cta-bg: #E6F2EC;
   --pass-cta-text: #18221D;
   --sage: #74C69D;
-  --sage-soft: #193529;
-  --ochre: #F5C77E;
-  --ochre-soft: #3A280D;
+  --sage-soft: #143225;
+  --ochre: #FBBF68;
+  --ochre-soft: #2C1F0C;
   --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
@@ -27,6 +28,7 @@ body.theme-light {
   --text-ink: #18221D;
   --text-soft: #5B645E;
   --pass-bg: #18221D;
+  --pass-border: rgba(255, 255, 255, 0.08);
   --pass-text: #FFFFFF;
   --pass-cta-bg: #E6F2EC;
   --pass-cta-text: #18221D;
@@ -89,15 +91,11 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background-color: var(--pass-bg);
-  color: #FFFFFF;
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .brand-title-wrap {
@@ -165,13 +163,19 @@ body {
 /* Hero Pass Card */
 .hero-pass {
   border-radius: 16px;
-  background-color: var(--pass-bg);
+  background: linear-gradient(145deg, #21372C 0%, #15241D 100%);
   color: var(--pass-text);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--pass-border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(230, 242, 236, 0.08);
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+body.theme-light .hero-pass {
+  background: #18221D;
+  box-shadow: 0 10px 24px rgba(24, 34, 29, 0.14);
 }
 
 .status-strip {

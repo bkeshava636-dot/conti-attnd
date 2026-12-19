@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldCheck, GraduationCap, RotateCw, Lock, LogOut, Sun, Moon, Download } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 export default function Navbar({
   currentView,
@@ -21,12 +22,7 @@ export default function Navbar({
       <div className="max-w-5xl mx-auto rounded-full bg-paper border border-hairline px-3.5 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-4 shadow-pill">
         {/* Institutional Branding */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            className="size-8 rounded-full bg-ink text-paper font-serif font-semibold text-xs flex items-center justify-center shrink-0"
-            aria-hidden="true"
-          >
-            B
-          </span>
+          <BrandLogo className="size-8 rounded-lg shrink-0 dark:ring-1 dark:ring-white/15" />
           <div className="min-w-0">
             <div className="flex items-baseline gap-2">
               <span className="font-serif font-semibold text-sm sm:text-base text-ink leading-tight truncate">

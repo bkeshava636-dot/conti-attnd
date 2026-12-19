@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BadgeCheck, ArrowRight, X, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 export default function ProctorLoginModal({ onClose, onSuccess }) {
   const [keyInput, setKeyInput] = useState('');
@@ -50,9 +51,7 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
       {/* Minimal Pocket Header */}
       <div className="max-w-md w-full mx-auto pt-2 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="size-8 rounded-full bg-ink text-paper font-serif font-semibold text-xs flex items-center justify-center">
-            B
-          </span>
+          <BrandLogo className="size-8 rounded-lg shrink-0" />
           <div>
             <p className="font-serif font-semibold text-sm text-ink leading-tight">Contineo</p>
             <p className="text-[11px] text-ink-soft">Faculty Portal</p>

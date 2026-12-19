@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="2" />
-  <text x="32" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="0.5">BITM</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#18221D" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#E6F2EC" stroke-opacity="0.14" stroke-width="1.5" />
+  <!-- Pocket Pass Card Outline -->
+  <rect x="14" y="16" width="36" height="32" rx="7" stroke="#E6F2EC" stroke-width="2.5" />
+  <!-- Checkmark / 85% Safe Signal -->
+  <path d="M23.5 32.5L29.5 38.5L41 26.5" stroke="#74C69D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Threshold Ruler Tick -->
+  <line x1="20" y1="42" x2="44" y2="42" stroke="#E6F2EC" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" />
+  <line x1="39" y1="40" x2="39" y2="44" stroke="#FDF3DF" stroke-width="2" stroke-linecap="round" />
 </svg>

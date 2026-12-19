@@ -9,6 +9,7 @@ import {
   LogOut,
   CheckCircle2
 } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 export default function StudentDashboard({
   data,
@@ -445,9 +446,7 @@ export default function StudentDashboard({
           <div ref={installDialogRef} className="w-full max-w-md rounded-3xl bg-paper border border-hairline p-5 flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="size-9 rounded-xl bg-ink text-paper font-serif font-semibold text-sm flex items-center justify-center">
-                  B
-                </span>
+                <BrandLogo className="size-9 rounded-xl shrink-0" />
                 <div>
                   <p className="font-serif font-semibold text-sm text-ink">
                     Contineo Pocket Pass
