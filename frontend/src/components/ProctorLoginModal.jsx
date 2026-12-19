@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, ArrowRight, X, AlertCircle } from 'lucide-react';
+import { BadgeCheck, ArrowRight, X, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
 
 export default function ProctorLoginModal({ onClose, onSuccess }) {
   const [keyInput, setKeyInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Close with Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -42,68 +41,122 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="proctor-auth-title">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
+    <div
+      className="fixed inset-0 bg-stone/95 backdrop-blur-[2px] flex flex-col justify-between p-4 z-50"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="proctor-auth-title"
+    >
+      {/* Minimal Pocket Header */}
+      <div className="max-w-md w-full mx-auto pt-2 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="size-8 rounded-full bg-ink text-paper font-serif font-semibold text-xs flex items-center justify-center">
+            B
+          </span>
+          <div>
+            <p className="font-serif font-semibold text-sm text-ink leading-tight">Contineo</p>
+            <p className="text-[11px] text-ink-soft">Faculty Portal</p>
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 size-8 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          title="Cancel"
-          aria-label="Close dialog"
+          className="h-8 px-3 rounded-full bg-paper border border-hairline text-xs font-medium text-ink inline-flex items-center gap-1.5 hover:bg-sand/60 transition-colors"
         >
-          <X className="size-4" aria-hidden="true" />
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <span>Student USN</span>
         </button>
+      </div>
 
-        <div className="text-center mb-6">
-          <div className="size-10 rounded-xl bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center mx-auto mb-3 shadow-xs" aria-hidden="true">
-            <Lock className="size-5" />
-          </div>
-          <h2 id="proctor-auth-title" className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight text-balance">
-            Faculty and Proctor Verification
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Authorized proctor administrative access</p>
-        </div>
-
-        {error && (
-          <div className="mb-4 p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-lg flex items-center gap-2.5 text-xs text-rose-800 dark:text-rose-300" role="alert">
-            <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="proctor-key" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              Proctor security passkey
-            </label>
-            <input
-              id="proctor-key"
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Enter your security passkey"
-              required
-              autoFocus
-              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-slate-900 dark:focus:border-blue-500 focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-blue-500/20 rounded-lg px-3.5 h-10 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all font-mono"
-            />
-          </div>
-
+      {/* Centered Faculty Login Pass */}
+      <div className="flex-1 flex items-center justify-center">
+        <section className="rounded-3xl bg-paper border border-hairline p-6 sm:p-7 flex flex-col gap-5 max-w-md w-full shadow-card relative">
           <button
-            type="submit"
-            disabled={loading}
-            className="w-full h-10 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-all duration-150 active:scale-[0.98] flex items-center justify-center gap-2 shadow-xs"
+            type="button"
+            onClick={onClose}
+            className="absolute right-4 top-4 size-8 rounded-full bg-stone text-ink-soft hover:text-ink flex items-center justify-center transition-colors"
+            aria-label="Close dialog"
           >
-            <span>{loading ? 'Verifying credentials...' : 'Access proctor roster'}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
-        </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between pr-9">
+            <span className="font-mono text-[11px] text-ink-soft uppercase tracking-wider">
+              FACULTY ACCESS
+            </span>
+            <span className="size-9 rounded-full bg-stone border border-hairline flex items-center justify-center text-ink">
+              <BadgeCheck className="size-5" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div>
+            <h2
+              id="proctor-auth-title"
+              className="font-serif font-bold text-3xl tracking-tight text-ink"
+            >
+              Faculty Login
+            </h2>
+            <p className="text-xs text-ink-soft mt-1.5 leading-relaxed">
+              Enter your BITM proctor security passkey to manage course attendance records.
+            </p>
+          </div>
+
+          {error && (
+            <div
+              className="p-3 bg-ochre-soft border border-ochre/30 rounded-2xl flex items-center gap-2.5 text-xs text-ochre"
+              role="alert"
+            >
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+              <span className="font-medium">{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="proctor-key" className="text-xs font-medium text-ink">
+                Proctor security passkey
+              </label>
+              <input
+                id="proctor-key"
+                type="password"
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder="Enter passkey"
+                required
+                autoFocus
+                className="w-full h-11 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || !keyInput.trim()}
+              className="w-full h-12 rounded-2xl bg-ink text-paper font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 transition-opacity mt-1"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <span>Verifying credentials...</span>
+                </>
+              ) : (
+                <>
+                  <span>Sign In to Contineo</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="text-[11px] text-ink-soft text-center pt-1">
             Student access is restricted to their individual seat number.
           </p>
-        </div>
+        </section>
       </div>
+
+      <footer className="py-3 text-center text-[11px] text-ink-soft">
+        Contineo SIMS simulator • API health
+      </footer>
     </div>
   );
 }

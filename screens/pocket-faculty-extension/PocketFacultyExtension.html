@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Pass: Faculty Extension (Contineo Sync)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            stone: '#F6F3EC',
+            paper: '#FFFFFF',
+            sand: '#EDE8DD',
+            hairline: '#DFD9CC',
+            ink: '#18221D',
+            'ink-soft': '#5B645E',
+            sage: '#2D6A4F',
+            'sage-soft': '#E6F2EC',
+            ochre: '#8A5300',
+            'ochre-soft': '#FDF3DF'
+          },
+          fontFamily: {
+            serif: ['"Fraunces"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-stone text-ink font-sans antialiased">
+  <div class="w-full max-w-[340px] mx-auto flex flex-col">
+    <!-- Compact Header -->
+    <header class="px-3 py-2.5 border-b border-hairline bg-paper flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-ink text-paper font-serif font-semibold text-[10px] flex items-center justify-center shrink-0">BITM</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <h1 class="font-serif font-semibold text-xs text-ink truncate">Contineo Sync</h1>
+          <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-stone border border-hairline text-ink-soft shrink-0">v1.5.2</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" aria-label="Toggle theme" class="w-7 h-7 rounded-lg bg-stone border border-hairline text-ink-soft hover:text-ink flex items-center justify-center">
+          <span class="material-symbols-outlined text-sm">dark_mode</span>
+        </button>
+        <button type="button" aria-label="Extension settings" class="w-7 h-7 rounded-lg bg-stone border border-hairline text-ink-soft hover:text-ink flex items-center justify-center">
+          <span class="material-symbols-outlined text-sm">settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Extension Body -->
+    <main class="px-3 py-2.5 flex flex-col gap-2">
+      <!-- Compact Hero Pass -->
+      <section class="rounded-2xl bg-ink text-paper p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-ochre-soft"></span>
+            <span class="font-medium text-ochre-soft">Standby</span>
+            <span class="text-paper/40">•</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-sage-soft"></span>
+            <span class="font-medium text-sage-soft">Cloud OK</span>
+          </div>
+          <span class="font-mono text-[11px] text-paper/80 tabular-nums">0 students</span>
+        </div>
+
+        <button type="button" class="w-full h-9 rounded-xl bg-sage-soft text-ink font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity">
+          <span class="material-symbols-outlined text-sm">bolt</span>
+          <span>Open BITM Contineo Portal</span>
+        </button>
+      </section>
+
+      <!-- Compact Sync Toggles -->
+      <section class="rounded-2xl bg-paper border border-hairline divide-y divide-hairline">
+        <div class="px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <button id="autoSyncToggle" type="button" role="switch" aria-checked="true" aria-label="Toggle Auto-Sync on Page Visit" class="w-8 h-5 rounded-full bg-sage p-0.5 flex items-center justify-end transition-colors shrink-0">
+              <span class="w-4 h-4 rounded-full bg-paper shadow"></span>
+            </button>
+            <span class="text-xs font-medium text-ink">Auto-Sync</span>
+          </div>
+          <span id="autoSyncBadge" class="px-2 py-0.5 rounded-full bg-sage-soft text-sage text-[10px] font-semibold shrink-0">Active</span>
+        </div>
+
+        <div class="px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-base text-ink-soft shrink-0">sync</span>
+            <span class="text-xs font-medium text-ink">Manual Sync</span>
+          </div>
+          <button id="manualSyncBtn" type="button" class="h-7 px-2.5 rounded-lg bg-stone border border-hairline hover:bg-sand text-ink text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0">
+            <span id="manualSyncIcon" class="material-symbols-outlined text-xs">publish</span>
+            <span id="manualSyncLabel">Sync Now</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Compact Last Sync -->
+      <section class="rounded-2xl bg-paper border border-hairline overflow-hidden">
+        <button id="toggleRoster" type="button" aria-expanded="false" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-stone/50 transition-colors">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-sage shrink-0"></span>
+            <span class="text-xs font-medium text-ink truncate">Last: 22 students</span>
+            <span class="font-mono text-[10px] text-ink-soft tabular-nums shrink-0">20:44</span>
+          </div>
+          <span id="rosterChevron" class="material-symbols-outlined text-sm text-ink-soft shrink-0">expand_more</span>
+        </button>
+
+        <div id="rosterPreview" hidden class="px-3 pb-2 pt-1 border-t border-hairline divide-y divide-hairline text-[11px]">
+          <div class="py-1.5 flex items-center justify-between">
+            <span class="font-mono text-ink">3BR23CS001 • Aarav</span>
+            <span class="font-mono font-semibold text-ochre tabular-nums">84.2%</span>
+          </div>
+          <div class="py-1.5 flex items-center justify-between">
+            <span class="font-mono text-ink">3BR23CS014 • Diya</span>
+            <span class="font-mono font-semibold text-sage tabular-nums">91.4%</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Compact Footer -->
+    <footer class="px-3 py-2 border-t border-hairline bg-paper flex items-center justify-between text-[11px]">
+      <a href="../concept-mobile-pocket/ConceptMobilePocket.html" class="font-medium text-ink hover:text-sage inline-flex items-center gap-1">
+        <span>Web Portal</span>
+        <span class="material-symbols-outlined text-xs">open_in_new</span>
+      </a>
+      <span class="font-mono text-[10px] text-ink-soft">bitm.contineo.in ↗</span>
+    </footer>
+  </div>
+
+  <script>
+    const autoBtn = document.getElementById('autoSyncToggle');
+    const autoBadge = document.getElementById('autoSyncBadge');
+    autoBtn.addEventListener('click', () => {
+      const on = autoBtn.getAttribute('aria-checked') === 'true';
+      autoBtn.setAttribute('aria-checked', String(!on));
+      autoBtn.className = !on
+        ? 'w-8 h-5 rounded-full bg-sage p-0.5 flex items-center justify-end transition-colors shrink-0'
+        : 'w-8 h-5 rounded-full bg-sand p-0.5 flex items-center justify-start transition-colors shrink-0';
+      autoBadge.textContent = !on ? 'Active' : 'Off';
+      autoBadge.className = !on
+        ? 'px-2 py-0.5 rounded-full bg-sage-soft text-sage text-[10px] font-semibold shrink-0'
+        : 'px-2 py-0.5 rounded-full bg-stone border border-hairline text-ink-soft text-[10px] font-medium shrink-0';
+    });
+
+    const manualSyncBtn = document.getElementById('manualSyncBtn');
+    const manualSyncIcon = document.getElementById('manualSyncIcon');
+    const manualSyncLabel = document.getElementById('manualSyncLabel');
+    manualSyncBtn.addEventListener('click', () => {
+      manualSyncBtn.disabled = true;
+      manualSyncIcon.textContent = 'autorenew';
+      manualSyncLabel.textContent = 'Syncing…';
+      setTimeout(() => {
+        manualSyncBtn.className = 'h-7 px-2.5 rounded-lg bg-sage-soft border border-sage/20 text-sage text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0';
+        manualSyncIcon.textContent = 'check';
+        manualSyncLabel.textContent = 'Synced';
+        setTimeout(() => {
+          manualSyncBtn.disabled = false;
+          manualSyncBtn.className = 'h-7 px-2.5 rounded-lg bg-stone border border-hairline hover:bg-sand text-ink text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0';
+          manualSyncIcon.textContent = 'publish';
+          manualSyncLabel.textContent = 'Sync Now';
+        }, 1600);
+      }, 650);
+    });
+
+    const toggleRoster = document.getElementById('toggleRoster');
+    const rosterPreview = document.getElementById('rosterPreview');
+    const rosterChevron = document.getElementById('rosterChevron');
+    toggleRoster.addEventListener('click', () => {
+      const open = !rosterPreview.hidden;
+      rosterPreview.hidden = open;
+      toggleRoster.setAttribute('aria-expanded', String(!open));
+      rosterChevron.textContent = open ? 'expand_more' : 'expand_less';
+    });
+  </script>
+</body>
+</html>

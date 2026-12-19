@@ -3,27 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Contineo Attendance Collector</title>
+  <title>Contineo Sync — Pocket Pass</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
+<body class="theme-light">
   <div class="extension-container">
-    
-    <!-- Top Minimal Header -->
+
+    <!-- Compact Header -->
     <header class="app-header">
       <div class="header-brand">
         <div class="brand-badge">BITM</div>
-        <div>
-          <div class="brand-title-wrap">
-            <span class="brand-title">Contineo Sync</span>
-            <span class="brand-sims-tag" id="extension-version-tag">v1.5.2</span>
-          </div>
-          <p class="brand-subtitle">Department of CSE</p>
+        <div class="brand-title-wrap">
+          <span class="brand-title">Contineo Sync</span>
+          <span class="brand-sims-tag" id="extension-version-tag">v1.6.0</span>
         </div>
       </div>
       <div class="header-actions">
         <button id="btn-theme-toggle" class="btn-icon" title="Toggle Light / Dark mode" aria-label="Toggle Light / Dark mode">
-          <svg id="icon-theme-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden">
+          <svg id="icon-theme-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg id="icon-theme-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -34,12 +37,9 @@
             <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
             <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
           </svg>
-          <svg id="icon-theme-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
         </button>
         <button id="btn-settings-toggle" class="btn-icon" title="Connection Settings" aria-label="Connection Settings">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
@@ -47,183 +47,158 @@
       </div>
     </header>
 
-    <!-- GitHub Update Banner (Shown automatically when newer version is pushed to GitHub) -->
-    <div id="github-update-banner" class="update-banner hidden">
-      <div class="update-banner-text">
-        <strong id="update-banner-title">Update Available</strong>
-        <span id="update-banner-desc">Extract over extension folder &amp; click Reload.</span>
-      </div>
-      <button id="btn-download-update" class="btn-update-download" type="button">Get Zip</button>
-    </div>
-
-    <!-- Unified Minimal Status & Detection Card -->
-    <div class="detection-card">
-      <div class="status-strip">
-        <div class="status-item">
-          <span class="status-dot" id="dot-portal"></span>
-          <span class="status-label">Portal:</span>
-          <strong id="status-portal" class="status-val">Detecting...</strong>
+    <main class="popup-main">
+      <!-- GitHub Update Banner -->
+      <div id="github-update-banner" class="update-banner hidden">
+        <div class="update-banner-text">
+          <strong id="update-banner-title">Update Available</strong>
+          <span id="update-banner-desc">Extract over extension folder &amp; click Reload.</span>
         </div>
-        <div class="status-item">
-          <span class="status-dot" id="dot-backend"></span>
-          <span class="status-label">Cloud:</span>
-          <strong id="status-backend" class="status-val">Connecting...</strong>
-        </div>
+        <button id="btn-download-update" class="btn-update-download" type="button">Get Zip</button>
       </div>
 
-      <div class="detection-info">
-        <div class="detection-text-col">
-          <span class="detection-label">Active Contineo Roster</span>
-          <span class="detection-detail" id="detection-detail-text">Scanning active tab...</span>
+      <!-- Compact Hero Pass -->
+      <section class="hero-pass">
+        <div class="status-strip">
+          <div class="status-group">
+            <span class="status-dot" id="dot-portal"></span>
+            <strong id="status-portal" class="status-val">Detecting...</strong>
+            <span class="status-sep">•</span>
+            <span class="status-dot" id="dot-backend"></span>
+            <strong id="status-backend" class="status-val">Connecting...</strong>
+          </div>
+          <div class="detection-badge-wrap font-mono">
+            <span id="count-detected">0</span> students
+          </div>
         </div>
-        <div class="detection-badge-wrap">
-          <span class="detection-count font-mono" id="count-detected">0</span>
-          <span class="detection-unit">students</span>
+        <div class="detection-detail" id="detection-detail-text">Scanning active tab...</div>
+
+        <button id="btn-collect-publish" class="btn-primary" disabled>
+          <span aria-hidden="true">⚡</span>
+          <span id="btn-action-text">Manual Sync Now</span>
+        </button>
+      </section>
+
+      <!-- Offline Queue Banner -->
+      <div id="offline-queue-card" class="offline-queue-card hidden">
+        <div class="offline-queue-info">
+          <span class="offline-queue-dot"></span>
+          <span id="offline-queue-text">1 batch queued offline</span>
         </div>
+        <button id="btn-sync-offline-queue" class="btn-xs-queue" type="button">Upload Now</button>
       </div>
-    </div>
 
-    <!-- Offline Queue Banner (Only shown when pending items exist) -->
-    <div id="offline-queue-card" class="offline-queue-card hidden">
-      <div class="offline-queue-info">
-        <span class="offline-queue-dot"></span>
-        <span id="offline-queue-text">1 batch queued offline</span>
-      </div>
-      <button id="btn-sync-offline-queue" class="btn-xs-queue" type="button">Upload Now</button>
-    </div>
-
-    <!-- 1. MANUAL SYNC OPTION -->
-    <div class="action-block">
-      <button id="btn-collect-publish" class="btn-primary" disabled>
-        <span style="font-size: 14px;">⚡</span>
-        <span id="btn-action-text">Manual Sync Now</span>
-      </button>
-    </div>
-    <div class="manual-sync-subtext">Click anytime to manually extract & publish from current tab</div>
-
-    <!-- 2. AUTO-SYNC OPTIONS -->
-    <div class="sync-options-divider">
-      <span>AUTOMATIC SYNC OPTIONS</span>
-    </div>
-
-    <!-- Instant Auto-Sync on Page Detection Card -->
-    <div class="autosync-card">
-      <div class="autosync-left">
-        <label class="switch" title="Auto-sync immediately when student attendance page is detected">
-          <input type="checkbox" id="toggle-page-autosync" checked>
-          <span class="slider round"></span>
-        </label>
-        <div class="autosync-title-wrap">
-          <span class="autosync-title">Auto-Sync on Page Visit</span>
+      <!-- Compact Sync Toggles Card -->
+      <section class="toggles-card">
+        <div class="toggle-row">
+          <div class="autosync-left">
+            <label class="switch" title="Auto-sync immediately when student attendance page is detected">
+              <input type="checkbox" id="toggle-page-autosync" checked>
+              <span class="slider round"></span>
+            </label>
+            <span class="autosync-title">Auto-Sync on Visit</span>
+          </div>
           <span class="autosync-status active" id="page-autosync-status-badge">Active</span>
         </div>
-      </div>
-      <span class="autosync-pill-tag">⚡ Auto</span>
-    </div>
-    <div class="autosync-subtext" id="page-autosync-info-text">
-      Automatically pushes attendance whenever you open a Contineo student roster.
-    </div>
+        <div class="autosync-subtext" id="page-autosync-info-text">
+          Automatically pushes attendance whenever you open a Contineo roster.
+        </div>
 
-    <!-- Periodic Background Sync Strip -->
-    <div class="autosync-card" style="margin-top: 6px;">
-      <div class="autosync-left">
-        <label class="switch" title="Toggle periodic auto-sync in background">
-          <input type="checkbox" id="toggle-autosync">
-          <span class="slider round"></span>
-        </label>
-        <div class="autosync-title-wrap">
-          <span class="autosync-title">Periodic Background Timer</span>
-          <span class="autosync-status" id="autosync-status-badge">Off</span>
+        <div class="toggle-divider"></div>
+
+        <div class="toggle-row">
+          <div class="autosync-left">
+            <label class="switch" title="Toggle periodic auto-sync in background">
+              <input type="checkbox" id="toggle-autosync">
+              <span class="slider round"></span>
+            </label>
+            <span class="autosync-title">Background Timer</span>
+            <span class="autosync-status" id="autosync-status-badge">Off</span>
+          </div>
+          <select id="select-sync-interval" class="autosync-select" title="Auto-sync interval">
+            <option value="15">15 min</option>
+            <option value="30" selected>30 min</option>
+            <option value="60">1 hour</option>
+            <option value="120">2 hours</option>
+            <option value="240">4 hours</option>
+          </select>
+        </div>
+        <div class="autosync-subtext" id="autosync-info-text">
+          Periodically syncs open Contineo tabs on a schedule.
+        </div>
+      </section>
+
+      <!-- Non-Contineo Helper Box -->
+      <div id="detection-helper" class="helper-box hidden">
+        <div class="helper-title">Open a Contineo attendance page to sync</div>
+        <div class="helper-alt">
+          <a href="#" id="link-helper-fixture">Open simulator test fixture ↗</a>
         </div>
       </div>
-      <div class="autosync-right">
-        <select id="select-sync-interval" class="autosync-select" title="Auto-sync interval">
-          <option value="15">15 min</option>
-          <option value="30" selected>30 min</option>
-          <option value="60">1 hour</option>
-          <option value="120">2 hours</option>
-          <option value="240">4 hours</option>
-        </select>
-      </div>
-    </div>
-    <div class="autosync-subtext" id="autosync-info-text">
-      Periodically syncs open Contineo tabs on a schedule.
-    </div>
 
-    <!-- Non-Contineo Helper Box -->
-    <div id="detection-helper" class="helper-box">
-      <div class="helper-title">To sync live student attendance:</div>
-      <ol class="helper-steps">
-        <li>Open <strong>bitm.contineo.in</strong> in Chrome.</li>
-        <li>Log in as Proctor and open the <strong>Student Attendance</strong> page.</li>
-        <li>Open this extension and click <strong>Sync Attendance</strong>.</li>
-      </ol>
-      <div class="helper-alt">
-        <a href="#" id="link-helper-fixture">Open simulator test fixture</a>
-      </div>
-    </div>
-
-    <!-- Progress Indicator -->
-    <div id="progress-container" class="progress-container hidden">
-      <div class="progress-header">
-        <span class="progress-label" id="progress-stage-label">Extracting student tables...</span>
-        <span class="progress-percent font-mono" id="progress-percent-label">0%</span>
-      </div>
-      <div class="progress-bar-track">
-        <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%;"></div>
-      </div>
-    </div>
-
-    <!-- Result Notice Box -->
-    <div id="result-notice" class="result-notice hidden"></div>
-
-    <!-- Compact Metrics Grid (hidden by default until sync completes) -->
-    <div class="metrics-grid hidden">
-      <div class="metric-box">
-        <div class="metric-title">Processed</div>
-        <div class="metric-value font-mono" id="val-processed">0/0</div>
-      </div>
-      <div class="metric-box success">
-        <div class="metric-title">Successful</div>
-        <div class="metric-value font-mono" id="val-successful">0</div>
-      </div>
-      <div class="metric-box warning">
-        <div class="metric-title">Duplicates</div>
-        <div class="metric-value font-mono" id="val-duplicates">0</div>
-      </div>
-      <div class="metric-box danger">
-        <div class="metric-title">Failed</div>
-        <div class="metric-value font-mono" id="val-failed">0</div>
-      </div>
-    </div>
-
-    <!-- Extracted Students List Accordion -->
-    <div class="records-accordion">
-      <button id="btn-toggle-records" class="accordion-header" type="button">
-        <div class="accordion-header-left">
-          <span>Extracted Student List</span>
-          <span class="bitm-cutoff-tag">BITM 85% Cutoff</span>
+      <!-- Progress Indicator -->
+      <div id="progress-container" class="progress-container hidden">
+        <div class="progress-header">
+          <span class="progress-label" id="progress-stage-label">Extracting student tables...</span>
+          <span class="progress-percent font-mono" id="progress-percent-label">0%</span>
         </div>
-        <span id="accordion-arrow">▼</span>
-      </button>
-      <div id="records-content" class="accordion-content hidden">
-        <div class="course-filter-bar">
-          <button class="filter-chip active" id="filter-chip-all" data-filter="ALL" type="button">All (<span id="count-chip-all">0</span>)</button>
-          <button class="filter-chip chip-shortage" id="filter-chip-shortage" data-filter="SHORTAGE" type="button">&lt;85% Shortage (<span id="count-chip-shortage">0</span>)</button>
-          <button class="filter-chip chip-safe" id="filter-chip-safe" data-filter="SAFE" type="button">Safe (<span id="count-chip-safe">0</span>)</button>
-        </div>
-        <div id="records-list" class="records-list">
-          <p class="empty-state">No attendance collected yet. Click the sync button above.</p>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%;"></div>
         </div>
       </div>
-    </div>
+
+      <!-- Result Notice Box -->
+      <div id="result-notice" class="result-notice hidden"></div>
+
+      <!-- Compact Metrics Grid -->
+      <div class="metrics-grid hidden">
+        <div class="metric-box">
+          <div class="metric-title">Processed</div>
+          <div class="metric-value font-mono" id="val-processed">0/0</div>
+        </div>
+        <div class="metric-box success">
+          <div class="metric-title">Synced</div>
+          <div class="metric-value font-mono" id="val-successful">0</div>
+        </div>
+        <div class="metric-box warning">
+          <div class="metric-title">Dupes</div>
+          <div class="metric-value font-mono" id="val-duplicates">0</div>
+        </div>
+        <div class="metric-box danger">
+          <div class="metric-title">Failed</div>
+          <div class="metric-value font-mono" id="val-failed">0</div>
+        </div>
+      </div>
+
+      <!-- Extracted Students List Accordion -->
+      <section class="records-accordion">
+        <button id="btn-toggle-records" class="accordion-header" type="button">
+          <div class="accordion-header-left">
+            <span class="status-dot active"></span>
+            <span>Extracted Student List</span>
+            <span class="bitm-cutoff-tag">85% rule</span>
+          </div>
+          <span id="accordion-arrow" class="accordion-arrow">▼</span>
+        </button>
+        <div id="records-content" class="accordion-content hidden">
+          <div class="course-filter-bar">
+            <button class="filter-chip active" id="filter-chip-all" data-filter="ALL" type="button">All (<span id="count-chip-all">0</span>)</button>
+            <button class="filter-chip chip-shortage" id="filter-chip-shortage" data-filter="SHORTAGE" type="button">&lt;85% (<span id="count-chip-shortage">0</span>)</button>
+            <button class="filter-chip chip-safe" id="filter-chip-safe" data-filter="SAFE" type="button">Safe (<span id="count-chip-safe">0</span>)</button>
+          </div>
+          <div id="records-list" class="records-list">
+            <p class="empty-state">No attendance collected yet. Open a Contineo roster to sync.</p>
+          </div>
+        </div>
+      </section>
+    </main>
 
     <!-- Compact Footer -->
     <footer class="app-footer">
       <a href="https://conti-attnd.vercel.app" target="_blank" class="footer-link">
-        Open Web Portal ↗
+        Web Portal ↗
       </a>
-      <a href="https://bitm.contineo.in" target="_blank" class="footer-link-secondary">
+      <a href="https://bitm.contineo.in" target="_blank" class="footer-link-secondary font-mono">
         bitm.contineo.in ↗
       </a>
     </footer>
@@ -233,7 +208,7 @@
       <div class="settings-card">
         <div class="settings-header">
           <h3>Connection Settings</h3>
-          <button id="btn-close-settings" class="btn-icon" type="button">✕</button>
+          <button id="btn-close-settings" class="btn-icon" type="button" aria-label="Close settings">✕</button>
         </div>
         <div class="form-group">
           <label for="input-backend-url">Cloud Server URL</label>

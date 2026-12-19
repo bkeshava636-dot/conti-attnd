@@ -117,8 +117,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   inputBackendUrl.value = config.backendUrl;
   inputProctorToken.value = config.proctorToken;
 
-  // Initialize Theme
-  currentTheme = stored.theme || 'dark';
+  // Initialize Theme (Pocket Pass light-first default)
+  currentTheme = stored.theme || 'light';
   applyTheme(currentTheme);
 
   if (btnThemeToggle) {

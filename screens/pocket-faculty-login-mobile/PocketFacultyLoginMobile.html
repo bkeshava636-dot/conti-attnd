@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Pass: Faculty Login (Mobile) — Contineo Attendance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            stone: '#F6F3EC',
+            paper: '#FFFFFF',
+            sand: '#EDE8DD',
+            hairline: '#DFD9CC',
+            ink: '#18221D',
+            'ink-soft': '#5B645E',
+            sage: '#2D6A4F',
+            'sage-soft': '#E6F2EC',
+            ochre: '#8A5300',
+            'ochre-soft': '#FDF3DF'
+          },
+          fontFamily: {
+            serif: ['"Fraunces"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-stone text-ink font-sans antialiased min-h-screen flex flex-col justify-between">
+  <!-- Minimal Pocket Header -->
+  <header class="px-4 pt-4 pb-2 flex items-center justify-between gap-3 max-w-md w-full mx-auto">
+    <div class="flex items-center gap-2.5">
+      <span class="w-8 h-8 rounded-full bg-ink text-paper font-serif font-semibold text-xs flex items-center justify-center">B</span>
+      <div>
+        <p class="font-serif font-semibold text-sm text-ink leading-tight">Contineo</p>
+        <p class="text-[11px] text-ink-soft">Faculty Portal</p>
+      </div>
+    </div>
+
+    <a href="../pocket-usn-entry-mobile/PocketUSNEntryMobile.html" class="h-8 px-3 rounded-full bg-paper border border-hairline text-xs font-medium text-ink inline-flex items-center gap-1.5 hover:bg-sand/50 transition-colors">
+      <span class="material-symbols-outlined text-sm">arrow_back</span>
+      Student USN
+    </a>
+  </header>
+
+  <!-- Faculty Login Pass -->
+  <main class="flex-1 px-4 py-6 flex flex-col justify-center max-w-md w-full mx-auto gap-5">
+    <section class="rounded-3xl bg-paper border border-hairline p-6 flex flex-col gap-5 shadow-[0_12px_32px_rgba(24,34,29,0.06)]">
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-[11px] text-ink-soft uppercase tracking-wider">FACULTY ACCESS</span>
+        <span class="w-9 h-9 rounded-full bg-stone border border-hairline flex items-center justify-center text-ink">
+          <span class="material-symbols-outlined text-lg">badge</span>
+        </span>
+      </div>
+
+      <div>
+        <h1 class="font-serif font-bold text-3xl tracking-tight text-ink">Faculty Login</h1>
+        <p class="text-xs text-ink-soft mt-1.5 leading-relaxed">
+          Sign in with your BITM faculty credentials to manage course attendance records.
+        </p>
+      </div>
+
+      <form id="facultyForm" class="flex flex-col gap-3.5">
+        <div class="flex flex-col gap-1.5">
+          <label for="facultyId" class="text-xs font-medium text-ink">Faculty ID or Email</label>
+          <input
+            id="facultyId"
+            type="text"
+            placeholder="faculty@bitm.edu.in"
+            class="w-full h-11 px-4 rounded-2xl bg-stone border border-hairline text-sm text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="facultyPass" class="text-xs font-medium text-ink">Password</label>
+          <input
+            id="facultyPass"
+            type="password"
+            placeholder="Enter password"
+            class="w-full h-11 px-4 rounded-2xl bg-stone border border-hairline text-sm text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          />
+        </div>
+
+        <p id="facultyNotice" hidden class="text-xs text-sage bg-sage-soft px-3 py-2 rounded-xl">
+          Demo portal: Faculty dashboard requires live institutional session.
+        </p>
+
+        <button type="submit" class="w-full h-12 rounded-2xl bg-ink text-paper font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity mt-1">
+          <span>Sign In to Contineo</span>
+          <span class="material-symbols-outlined text-base">arrow_forward</span>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="px-4 py-4 text-center text-[11px] text-ink-soft">
+    Contineo SIMS simulator • API health
+  </footer>
+
+  <script>
+    document.getElementById('facultyForm').addEventListener('submit', e => {
+      e.preventDefault();
+      document.getElementById('facultyNotice').hidden = false;
+    });
+  </script>
+</body>
+</html>

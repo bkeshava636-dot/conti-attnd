@@ -13,26 +13,26 @@ export default function Toast({ message, type = 'success', onClose, duration = 3
   if (!message) return null;
 
   const icons = {
-    success: <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
-    error: <AlertCircle className="size-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />,
-    info: <Info className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+    success: <CheckCircle2 className="size-4 text-sage shrink-0" aria-hidden="true" />,
+    error: <AlertCircle className="size-4 text-ochre shrink-0" aria-hidden="true" />,
+    info: <Info className="size-4 text-ink-soft shrink-0" aria-hidden="true" />
   };
 
   const bgStyles = {
-    success: 'bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-800 text-slate-800 dark:text-slate-100 shadow-xl shadow-emerald-500/5',
-    error: 'bg-white dark:bg-slate-900 border-rose-200 dark:border-rose-800 text-slate-800 dark:text-slate-100 shadow-xl shadow-rose-500/5',
-    info: 'bg-white dark:bg-slate-900 border-blue-200 dark:border-blue-800 text-slate-800 dark:text-slate-100 shadow-xl shadow-blue-500/5'
+    success: 'bg-paper border-sage/30 text-ink shadow-card',
+    error: 'bg-ochre-soft border-ochre/30 text-ochre shadow-card',
+    info: 'bg-paper border-hairline text-ink shadow-card'
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 animate-in slide-in-from-bottom-3 fade-in duration-200">
-      <div className={`flex items-center gap-2.5 px-4 py-3 rounded-xl border text-xs font-medium ${bgStyles[type]}`}>
+    <div className="fixed bottom-5 right-5 z-50">
+      <div className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border text-xs font-medium ${bgStyles[type]}`}>
         {icons[type]}
         <span>{message}</span>
         <button
           type="button"
           onClick={onClose}
-          className="ml-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 size-5 flex items-center justify-center rounded transition-colors"
+          className="ml-2 text-ink-soft hover:text-ink size-5 flex items-center justify-center rounded-full transition-colors"
           aria-label="Dismiss notification"
         >
           <X className="size-3.5" />

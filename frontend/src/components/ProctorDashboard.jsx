@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Users, 
-  History, 
-  FileSpreadsheet, 
-  Search, 
-  CheckCircle2, 
-  AlertTriangle, 
+import {
+  Users,
+  History,
+  FileSpreadsheet,
+  Search,
+  CheckCircle2,
+  AlertTriangle,
   ExternalLink,
   Eye,
   ShieldCheck,
@@ -17,8 +17,8 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
   const [imports, setImports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'SAFE' | 'SHORTAGE'
-  const [activeTab, setActiveTab] = useState('roster'); // 'roster' | 'imports'
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [activeTab, setActiveTab] = useState('roster');
 
   useEffect(() => {
     loadProctorData();
@@ -33,15 +33,15 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
       }
 
       const authHeaders = {
-        'Authorization': `Bearer ${proctorToken}`
+        Authorization: `Bearer ${proctorToken}`
       };
 
       const [rosterRes, importsRes] = await Promise.all([
-        fetch('/api/proctor/roster', { headers: authHeaders }).then(async r => {
+        fetch('/api/proctor/roster', { headers: authHeaders }).then(async (r) => {
           if (r.status === 401 || r.status === 403) throw new Error('AUTH_REQUIRED');
           return r.json();
         }),
-        fetch('/api/proctor/imports', { headers: authHeaders }).then(async r => {
+        fetch('/api/proctor/imports', { headers: authHeaders }).then(async (r) => {
           if (r.status === 401 || r.status === 403) throw new Error('AUTH_REQUIRED');
           return r.json();
         })
@@ -59,27 +59,29 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
     }
   }
 
-  // Filter roster
-  const filteredRoster = roster.filter(st => {
-    const matchesSearch = st.name.toLowerCase().includes(search.toLowerCase()) || 
-                          st.usn.toLowerCase().includes(search.toLowerCase());
+  const filteredRoster = roster.filter((st) => {
+    const matchesSearch =
+      st.name.toLowerCase().includes(search.toLowerCase()) ||
+      st.usn.toLowerCase().includes(search.toLowerCase());
     if (!matchesSearch) return false;
     if (statusFilter === 'SAFE') return st.all_courses_safe;
     if (statusFilter === 'SHORTAGE') return st.status !== 'NO_DATA' && !st.all_courses_safe;
     return true;
   });
 
-  const allSafeCount = roster.filter(s => s.all_courses_safe).length;
-  const shortageCount = roster.filter(s => s.status !== 'NO_DATA' && !s.all_courses_safe).length;
+  const allSafeCount = roster.filter((s) => s.all_courses_safe).length;
+  const shortageCount = roster.filter((s) => s.status !== 'NO_DATA' && !s.all_courses_safe).length;
 
   const exportCSV = () => {
-    const headers = "USN,Name,Semester,Course_Standing,Shortage_Courses_Count,Shortage_Subjects_List\n";
-    const rows = roster.map(s => {
-      const shortageList = (s.shortage_subjects || [])
-        .map(sub => `${sub.course_code}: ${sub.percentage}%`)
-        .join('; ');
-      return `"${s.usn}","${s.name}","${s.semester}","${s.all_courses_safe ? 'ALL_SAFE' : 'HAS_SHORTAGE'}",${s.shortage_count || 0},"${shortageList || 'None'}"`;
-    }).join('\n');
+    const headers = 'USN,Name,Semester,Course_Standing,Shortage_Courses_Count,Shortage_Subjects_List\n';
+    const rows = roster
+      .map((s) => {
+        const shortageList = (s.shortage_subjects || [])
+          .map((sub) => `${sub.course_code}: ${sub.percentage}%`)
+          .join('; ');
+        return `"${s.usn}","${s.name}","${s.semester}","${s.all_courses_safe ? 'ALL_SAFE' : 'HAS_SHORTAGE'}",${s.shortage_count || 0},"${shortageList || 'None'}"`;
+      })
+      .join('\n');
 
     const blob = new Blob([headers + rows], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -91,105 +93,99 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      
-      {/* Proctor Header Banner */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors">
+    <div className="max-w-5xl mx-auto space-y-5 pb-10">
+      {/* Proctor Pass Header */}
+      <section className="rounded-3xl bg-pass text-pass-text border border-white/10 p-5 sm:p-7 shadow-pass flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="font-mono text-[11px] text-white/75 uppercase tracking-wider">
               Faculty counselling roster
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">Academic Year 2026-27</span>
+            <span className="text-white/40">•</span>
+            <span className="font-mono text-[11px] text-white/75">2026-27</span>
           </div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight text-balance">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white">
             Proctor Administration Ledger
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Ballari Institute of Technology &amp; Management • Per-Course 85% Attendance Compliance
+          <p className="text-xs text-white/75 mt-1">
+            Ballari Institute of Technology &amp; Management • Per-Course 85% Compliance
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={exportCSV}
-            className="flex items-center gap-2 h-9 px-3.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium rounded-lg border border-slate-200/80 dark:border-slate-700 shadow-xs transition-all duration-150 active:scale-[0.98]"
+            className="flex items-center gap-2 h-9 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-full border border-white/15 transition-colors"
           >
-            <FileSpreadsheet className="size-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-            <span>Export roster CSV</span>
+            <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+            <span>Export CSV</span>
           </button>
-          
+
           <a
             href="/fixture"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 h-9 px-3.5 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow-xs transition-all duration-150 active:scale-[0.98]"
+            className="flex items-center gap-2 h-9 px-3.5 bg-[#E6F2EC] text-[#18221D] text-xs font-semibold rounded-full hover:opacity-95 transition-opacity"
           >
             <ExternalLink className="size-3.5" aria-hidden="true" />
-            <span>Contineo simulator</span>
+            <span>Simulator</span>
           </a>
         </div>
       </section>
 
-      {/* Aggregate Metric Cards (Per-Course Focused) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Cohort statistics">
-        
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 rounded-xl shadow-xs transition-colors">
-          <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 text-xs mb-1.5">
+      {/* Cohort Stats */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Cohort statistics">
+        <div className="bg-paper border border-hairline p-4 rounded-2xl">
+          <div className="flex justify-between items-center text-ink-soft text-xs mb-1">
             <span>Enrolled cohort</span>
-            <Users className="size-4 text-slate-400" aria-hidden="true" />
+            <Users className="size-4 text-ink-soft" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums">{roster.length}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Verified via Contineo SIMS</div>
+          <div className="font-serif text-2xl font-bold text-ink font-tabular">{roster.length}</div>
+          <div className="text-[11px] text-ink-soft mt-0.5">Verified via SIMS</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 rounded-xl shadow-xs transition-colors">
-          <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 text-xs mb-1.5">
-            <span>All courses safe (85%+)</span>
-            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        <div className="bg-paper border border-hairline p-4 rounded-2xl">
+          <div className="flex justify-between items-center text-ink-soft text-xs mb-1">
+            <span>All safe (85%+)</span>
+            <CheckCircle2 className="size-4 text-sage" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">{allSafeCount}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Zero shortage across all subjects</div>
+          <div className="font-serif text-2xl font-bold text-sage font-tabular">{allSafeCount}</div>
+          <div className="text-[11px] text-ink-soft mt-0.5">Zero shortage</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 rounded-xl shadow-xs transition-colors">
-          <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 text-xs mb-1.5">
-            <span>Students with shortage</span>
-            <AlertCircle className={`size-4 ${shortageCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`} aria-hidden="true" />
+        <div className="bg-ochre-soft border border-ochre/30 p-4 rounded-2xl">
+          <div className="flex justify-between items-center text-ochre text-xs mb-1">
+            <span>With shortage</span>
+            <AlertCircle className="size-4 text-ochre" aria-hidden="true" />
           </div>
-          <div className={`text-2xl font-semibold font-mono tabular-nums ${shortageCount > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-400'}`}>
-            {shortageCount}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">At least 1 course &lt;85%</div>
+          <div className="font-serif text-2xl font-bold text-ochre font-tabular">{shortageCount}</div>
+          <div className="text-[11px] text-ochre/80 mt-0.5">At least 1 course &lt;85%</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 rounded-xl shadow-xs transition-colors">
-          <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 text-xs mb-1.5">
+        <div className="bg-paper border border-hairline p-4 rounded-2xl">
+          <div className="flex justify-between items-center text-ink-soft text-xs mb-1">
             <span>Evaluation rule</span>
-            <ShieldCheck className="size-4 text-slate-400" aria-hidden="true" />
+            <ShieldCheck className="size-4 text-ink-soft" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white">85% Minimum</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Mandatory per individual course</div>
+          <div className="font-serif text-2xl font-bold text-ink">85% Min</div>
+          <div className="text-[11px] text-ink-soft mt-0.5">Per individual course</div>
         </div>
-
       </section>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800" role="tablist">
+      <div className="flex items-center gap-1.5 bg-paper p-1 rounded-full border border-hairline w-fit" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'roster'}
           onClick={() => setActiveTab('roster')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-all duration-150 ${
-            activeTab === 'roster'
-              ? 'border-slate-900 dark:border-blue-500 text-slate-900 dark:text-white'
-              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          className={`flex items-center gap-2 px-4 h-8 rounded-full text-xs font-medium transition-colors ${
+            activeTab === 'roster' ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink'
           }`}
         >
           <Users className="size-3.5" aria-hidden="true" />
-          <span>Student roster ({roster.length})</span>
+          <span>Roster ({roster.length})</span>
         </button>
 
         <button
@@ -197,25 +193,21 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
           role="tab"
           aria-selected={activeTab === 'imports'}
           onClick={() => setActiveTab('imports')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-all duration-150 ${
-            activeTab === 'imports'
-              ? 'border-slate-900 dark:border-blue-500 text-slate-900 dark:text-white'
-              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          className={`flex items-center gap-2 px-4 h-8 rounded-full text-xs font-medium transition-colors ${
+            activeTab === 'imports' ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink'
           }`}
         >
           <History className="size-3.5" aria-hidden="true" />
-          <span>Extraction audit log ({imports.length})</span>
+          <span>Audit log ({imports.length})</span>
         </button>
       </div>
 
       {/* Roster Tab View */}
       {activeTab === 'roster' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs transition-colors" aria-label="Student roster">
-          
-          {/* Search & Filters */}
-          <div className="p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row gap-3 justify-between items-center">
+        <section className="bg-paper border border-hairline rounded-3xl overflow-hidden shadow-card" aria-label="Student roster">
+          <div className="p-4 border-b border-hairline flex flex-col sm:flex-row gap-3 justify-between items-center">
             <div className="relative w-full sm:w-80">
-              <Search className="size-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
+              <Search className="size-4 text-ink-soft absolute left-3 top-2.5" aria-hidden="true" />
               <label htmlFor="roster-search" className="sr-only">Search student by name or USN</label>
               <input
                 id="roster-search"
@@ -223,24 +215,24 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search student by name or USN..."
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-9 pr-3 h-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-blue-500/20 focus:border-slate-900 dark:focus:border-blue-500 transition-all font-mono"
+                className="w-full bg-stone border border-hairline rounded-full pl-9 pr-3 h-9 text-xs text-ink placeholder:text-ink-soft/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink font-mono"
               />
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800 w-full sm:w-auto" role="group" aria-label="Roster filters">
+            <div className="flex items-center gap-1 bg-stone p-1 rounded-full border border-hairline w-full sm:w-auto" role="group" aria-label="Roster filters">
               {[
                 { id: 'ALL', label: `All (${roster.length})` },
-                { id: 'SAFE', label: `All Safe (${allSafeCount})` },
-                { id: 'SHORTAGE', label: `Has Shortage (${shortageCount})` }
-              ].map(st => (
+                { id: 'SAFE', label: `Safe (${allSafeCount})` },
+                { id: 'SHORTAGE', label: `Shortage (${shortageCount})` }
+              ].map((st) => (
                 <button
                   key={st.id}
                   type="button"
                   onClick={() => setStatusFilter(st.id)}
-                  className={`h-7 px-2.5 rounded-md text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
-                    statusFilter === st.id 
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/80 dark:border-slate-700' 
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  className={`flex-1 sm:flex-none h-7 px-3 rounded-full text-xs font-medium transition-colors ${
+                    statusFilter === st.id
+                      ? 'bg-paper text-ink shadow-sm border border-hairline'
+                      : 'text-ink-soft hover:text-ink'
                   }`}
                 >
                   {st.label}
@@ -249,108 +241,130 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
             </div>
           </div>
 
-          {/* Roster Table (Per-Course Standing) */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 font-medium uppercase tracking-wider border-b border-slate-200/80 dark:border-slate-800">
+              <thead className="bg-stone/70 text-ink-soft font-medium uppercase tracking-wider border-b border-hairline">
                 <tr>
                   <th scope="col" className="py-3 px-4">USN</th>
                   <th scope="col" className="py-3 px-4">Student name</th>
-                  <th scope="col" className="py-3 px-4">Semester</th>
-                  <th scope="col" className="py-3 px-4">Course Standing</th>
-                  <th scope="col" className="py-3 px-4">Shortage Subjects (&lt;85%)</th>
+                  <th scope="col" className="py-3 px-4">Sem</th>
+                  <th scope="col" className="py-3 px-4">Standing</th>
+                  <th scope="col" className="py-3 px-4">Shortage (&lt;85%)</th>
                   <th scope="col" className="py-3 px-4 text-right">Dossier</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                {filteredRoster.map(st => (
-                  <tr key={st.usn} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200">{st.usn}</td>
-                    <td className="py-3.5 px-4 text-slate-900 dark:text-white font-medium">{st.name}</td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 font-mono">{st.semester}</td>
-                    <td className="py-3.5 px-4">
-                      {st.status === 'NO_DATA' || st.total_subjects === 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                          <span>No subjects recorded</span>
-                        </span>
-                      ) : st.all_courses_safe ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
-                          <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                          <span>All Courses Safe</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
-                          <AlertTriangle className="size-3 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
-                          <span>Shortage in {st.shortage_count} {st.shortage_count === 1 ? 'course' : 'courses'}</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {st.all_courses_safe ? (
-                        <span className="text-xs text-slate-400 dark:text-slate-500 font-normal">None (All &ge;85%)</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5 max-w-sm">
-                          {(st.shortage_subjects || []).map((sub, i) => (
-                            <span 
-                              key={i} 
-                              className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-100/70 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70"
-                            >
-                              <span>{sub.course_code}:</span>
-                              <span className="tabular-nums">{sub.percentage}%</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onSelectStudent(st.usn)}
-                        className="size-8 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg transition-colors inline-flex items-center justify-center"
-                        title={`Inspect attendance record for ${st.name}`}
-                        aria-label={`Inspect attendance record for ${st.name}`}
-                      >
-                        <Eye className="size-4" aria-hidden="true" />
-                      </button>
+              <tbody className="divide-y divide-hairline font-medium">
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-ink-soft">
+                      Loading proctor roster...
                     </td>
                   </tr>
-                ))}
+                ) : filteredRoster.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-ink-soft">
+                      No students match criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRoster.map((st) => (
+                    <tr key={st.usn} className="hover:bg-stone/50 transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-semibold text-ink">{st.usn}</td>
+                      <td className="py-3.5 px-4 text-ink font-medium">{st.name}</td>
+                      <td className="py-3.5 px-4 text-ink-soft font-mono">{st.semester}</td>
+                      <td className="py-3.5 px-4">
+                        {st.status === 'NO_DATA' || st.total_subjects === 0 ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-stone text-ink-soft border border-hairline">
+                            No data
+                          </span>
+                        ) : st.all_courses_safe ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sage-soft text-sage">
+                            <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                            <span>All safe</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-ochre-soft text-ochre border border-ochre/20">
+                            <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                            <span>{st.shortage_count} shortage</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {st.all_courses_safe ? (
+                          <span className="text-xs text-ink-soft font-normal">None</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 max-w-sm">
+                            {(st.shortage_subjects || []).map((sub, i) => (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ochre-soft text-ochre border border-ochre/20"
+                              >
+                                <span>{sub.course_code}:</span>
+                                <span className="font-tabular">{sub.percentage}%</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onSelectStudent(st.usn)}
+                          className="size-8 hover:bg-stone text-ink-soft hover:text-ink rounded-full transition-colors inline-flex items-center justify-center"
+                          title={`Inspect attendance record for ${st.name}`}
+                          aria-label={`Inspect attendance record for ${st.name}`}
+                        >
+                          <Eye className="size-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
-
         </section>
       )}
 
       {/* Imports Tab View */}
       {activeTab === 'imports' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs p-5 sm:p-6 transition-colors" aria-label="Audit log">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Extraction audit trail</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Log of automated sync actions triggered via Contineo Attendance Collector</p>
+        <section className="bg-paper border border-hairline rounded-3xl p-5 sm:p-6 shadow-card" aria-label="Audit log">
+          <h2 className="font-serif text-lg font-semibold text-ink mb-1">Extraction audit trail</h2>
+          <p className="text-xs text-ink-soft mb-4">
+            Log of sync actions triggered via Contineo Attendance Collector
+          </p>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {imports.map((imp, idx) => (
-              <div key={imp.id || idx} className="bg-slate-50 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div
+                key={imp.id || idx}
+                className="bg-stone border border-hairline rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
+              >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">{imp.id}</span>
-                    <span className="text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
+                    <span className="font-mono text-xs font-semibold text-ink">{imp.id}</span>
+                    <span className="text-[11px] font-semibold bg-sage-soft text-sage px-2 py-0.5 rounded-full">
                       {imp.status}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Proctor: <strong className="text-slate-700 dark:text-slate-300">{imp.proctor_id}</strong> | Academic period: <strong className="text-slate-700 dark:text-slate-300">{imp.academic_period}</strong>
+                  <div className="text-xs text-ink-soft mt-1">
+                    Proctor: <strong className="text-ink">{imp.proctor_id}</strong> • Period:{' '}
+                    <strong className="text-ink">{imp.academic_period}</strong>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-6 text-xs text-right">
                   <div>
-                    <div className="text-slate-500 dark:text-slate-400">Records synced</div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white font-mono tabular-nums">{imp.successful_records} of {imp.total_students}</div>
+                    <div className="text-ink-soft">Records</div>
+                    <div className="text-sm font-semibold text-ink font-mono font-tabular">
+                      {imp.successful_records} / {imp.total_students}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 dark:text-slate-400">Timestamp</div>
-                    <div className="font-mono text-slate-600 dark:text-slate-300">{new Date(imp.imported_at).toLocaleString()}</div>
+                    <div className="text-ink-soft">Timestamp</div>
+                    <div className="font-mono text-ink-soft">
+                      {new Date(imp.imported_at).toLocaleString()}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -358,7 +372,6 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
           </div>
         </section>
       )}
-
     </div>
   );
 }

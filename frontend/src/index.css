@@ -3,12 +3,43 @@
 @tailwind utilities;
 
 @layer base {
-  /* Cursor affordance for interactive elements (Baseline UI / R-39) */
-  button, 
-  a[href], 
-  select, 
-  summary, 
-  [role="button"], 
+  :root {
+    --color-stone: 246 243 236;       /* #F6F3EC */
+    --color-paper: 255 255 255;       /* #FFFFFF */
+    --color-sand: 237 232 221;        /* #EDE8DD */
+    --color-hairline: 223 217 204;    /* #DFD9CC */
+    --color-ink: 24 34 29;            /* #18221D */
+    --color-ink-soft: 91 100 94;      /* #5B645E */
+    --color-pass: 24 34 29;           /* #18221D */
+    --color-pass-text: 255 255 255;   /* #FFFFFF */
+    --color-sage: 45 106 79;          /* #2D6A4F */
+    --color-sage-soft: 230 242 236;   /* #E6F2EC */
+    --color-ochre: 138 83 0;          /* #8A5300 */
+    --color-ochre-soft: 253 243 223;  /* #FDF3DF */
+    color-scheme: light;
+  }
+
+  html.dark {
+    --color-stone: 15 22 19;          /* #0F1613 */
+    --color-paper: 22 32 27;          /* #16201B */
+    --color-sand: 30 43 37;           /* #1E2B25 */
+    --color-hairline: 38 54 46;       /* #26362E */
+    --color-ink: 244 241 234;         /* #F4F1EA */
+    --color-ink-soft: 163 175 167;    /* #A3AFA7 */
+    --color-pass: 24 34 29;           /* #18221D (consistent forest pass card) */
+    --color-pass-text: 255 255 255;   /* #FFFFFF */
+    --color-sage: 116 198 157;        /* #74C69D */
+    --color-sage-soft: 25 53 41;      /* #193529 */
+    --color-ochre: 245 199 126;       /* #F5C77E */
+    --color-ochre-soft: 58 40 13;     /* #3A280D */
+    color-scheme: dark;
+  }
+
+  button,
+  a[href],
+  select,
+  summary,
+  [role="button"],
   [role="tab"] {
     cursor: pointer;
   }
@@ -19,42 +50,30 @@
     cursor: not-allowed;
   }
 
-  /* Accessible focus indicators with 2px offset (Baseline UI / R-32) */
   :focus-visible {
-    outline: 2px solid #0f172a;
+    outline: 2px solid rgb(var(--color-ink));
     outline-offset: 2px;
   }
 
-  html {
-    color-scheme: light;
-  }
-
-  html.dark {
-    color-scheme: dark;
+  .bg-pass :focus-visible {
+    outline-color: #E6F2EC;
   }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background-color: #f8fafc;
-    color: #0f172a;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: rgb(var(--color-stone));
+    color: rgb(var(--color-ink));
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
-
-  html.dark body {
-    background-color: #0b0f17;
-    color: #f1f5f9;
-  }
 }
 
-/* Tabular figures for reliable vertical alignment of numbers and percentages */
 .font-tabular {
   font-variant-numeric: tabular-nums;
 }
 
-/* Stop non-essential motion when reduced motion is requested (Baseline UI / R-35) */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

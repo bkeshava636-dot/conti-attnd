@@ -1,9 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GraduationCap, ArrowRight, AlertCircle, X, Loader2 } from 'lucide-react';
 
 export default function LoginModal({ onLogin, error, onClose }) {
   const [usnInput, setUsnInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const prevFocused = document.activeElement;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && onClose) {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (prevFocused && typeof prevFocused.focus === 'function') {
+        prevFocused.focus();
+      }
+    };
+  }, [onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -15,47 +50,63 @@ export default function LoginModal({ onLogin, error, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="login-title">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative">
-        
-        {/* Optional Close Button if already logged in */}
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Close"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="size-12 rounded-xl bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center mx-auto mb-3 shadow-xs" aria-hidden="true">
-            <GraduationCap className="size-6" />
+    <div
+      className="fixed inset-0 bg-stone/95 backdrop-blur-[2px] flex items-center justify-center p-4 z-50"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="login-title"
+    >
+      <div ref={dialogRef} className="w-full max-w-md flex flex-col gap-4 relative">
+        {/* Centered Pocket Pass Card */}
+        <section className="rounded-3xl bg-pass text-pass-text border border-white/10 p-6 sm:p-8 flex flex-col gap-5 sm:gap-6 shadow-pass relative">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-[11px] sm:text-xs text-white/75 uppercase tracking-wider">
+              BITM • SIMS PORTAL
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="size-9 sm:size-10 rounded-full bg-white/10 flex items-center justify-center text-white">
+                <GraduationCap className="size-5" aria-hidden="true" />
+              </span>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="size-8 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white flex items-center justify-center transition-colors"
+                  aria-label="Close dialog"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
-          <h2 id="login-title" className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Enter Your USN
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Ballari Institute of Technology &amp; Management
-          </p>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-            Enter your University Seat Number to view your course attendance
-          </p>
-        </div>
 
-        {error && (
-          <div className="mb-4 p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-lg flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-300" role="alert">
-            <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 font-medium">{error}</div>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="student-usn" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <h2
+              id="login-title"
+              className="font-serif font-bold text-3xl sm:text-4xl tracking-tight text-white"
+            >
+              Enter Your USN
+            </h2>
+            <p className="text-xs sm:text-sm text-white/75 mt-2 leading-relaxed">
+              Ballari Institute of Technology &amp; Management. Enter your University Seat Number to view your course attendance.
+            </p>
+          </div>
+
+          {error && (
+            <div
+              className="p-3 bg-[#FDF3DF] border border-[#8A5300]/30 rounded-2xl flex items-start gap-2.5 text-xs text-[#8A5300]"
+              role="alert"
+            >
+              <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="font-medium leading-snug">{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <label
+              htmlFor="student-usn"
+              className="text-[11px] sm:text-xs font-medium uppercase tracking-wider text-white/80"
+            >
               University Seat Number (USN)
             </label>
             <input
@@ -63,32 +114,44 @@ export default function LoginModal({ onLogin, error, onClose }) {
               type="text"
               value={usnInput}
               onChange={(e) => setUsnInput(e.target.value.toUpperCase())}
-              placeholder="e.g. 3BR23CS001"
+              placeholder="E.G. 3BR23CS001"
+              autoComplete="off"
               required
               autoFocus
-              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/10 dark:focus:ring-blue-500/20 rounded-lg px-3.5 h-11 text-sm font-mono font-semibold text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all uppercase tracking-wider"
+              className="w-full h-12 px-4 rounded-2xl bg-white text-[#18221D] font-mono text-sm uppercase tracking-wider placeholder:text-[#5B645E]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6F2EC]"
             />
-          </div>
 
+            <button
+              type="submit"
+              disabled={loading || !usnInput.trim()}
+              className="w-full h-12 rounded-2xl bg-[#E6F2EC] text-[#18221D] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 transition-opacity mt-1"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <span>Checking roster...</span>
+                </>
+              ) : (
+                <>
+                  <span>View My Attendance</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </form>
+        </section>
+
+        {/* Subtle Sample USN Hint */}
+        <div className="rounded-2xl bg-paper border border-hairline px-4 py-3 flex items-center justify-between gap-3">
+          <span className="text-xs text-ink-soft">Try sample USN</span>
           <button
-            type="submit"
-            disabled={loading || !usnInput.trim()}
-            className="w-full h-11 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+            type="button"
+            onClick={() => setUsnInput('3BR23CS001')}
+            className="font-mono text-xs font-medium text-ink px-2.5 py-1 rounded-full bg-stone border border-hairline hover:bg-sand transition-colors"
           >
-            {loading ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                <span>Checking student roster...</span>
-              </>
-            ) : (
-              <>
-                <span>View My Attendance</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </>
-            )}
+            3BR23CS001
           </button>
-        </form>
-
+        </div>
       </div>
     </div>
   );

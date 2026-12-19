@@ -32,20 +32,22 @@ export default function App() {
   }, []);
 
   const handleInstallApp = async () => {
-    if (!deferredInstallPrompt) return;
+    if (!deferredInstallPrompt) return false;
     deferredInstallPrompt.prompt();
     const { outcome } = await deferredInstallPrompt.userChoice;
-    if (outcome === 'accepted') {
+    const accepted = outcome === 'accepted';
+    if (accepted) {
       showNotification('BITM Contineo Tracker installed on home screen!', 'success');
     }
     setDeferredInstallPrompt(null);
+    return accepted;
   };
 
-  // Dark Mode State: default to true (Dark Mode) as requested
+  // Light-first Pocket Pass theme (with optional dark mode toggle)
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('theme');
     if (saved) return saved === 'dark';
-    return true; // Default dark mode
+    return false;
   });
 
   useEffect(() => {
@@ -161,8 +163,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-50 dark:bg-[#0b0f17] text-slate-900 dark:text-slate-100 flex flex-col antialiased transition-colors duration-200">
-      {/* Top Navigation */}
+    <div className="min-h-dvh bg-stone text-ink flex flex-col antialiased transition-colors duration-200">
+      {/* Floating Pill Header */}
       <Navbar
         currentView={currentView}
         setCurrentView={(view) => {
@@ -186,38 +188,43 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
         {currentView === 'student' ? (
           loading ? (
             <StudentSkeleton />
           ) : studentData ? (
-            <StudentDashboard 
-              data={studentData} 
-              onRefresh={handleRefresh} 
+            <StudentDashboard
+              data={studentData}
+              onRefresh={handleRefresh}
               onNotify={showNotification}
               darkMode={darkMode}
               onLogout={handleLogoutStudent}
+              onLookupUSN={(usn) => fetchStudentAttendance(usn)}
+              installPrompt={deferredInstallPrompt}
+              onInstallApp={handleInstallApp}
             />
           ) : (
-            <div className="py-20 text-center max-w-md mx-auto space-y-4 animate-in fade-in duration-300">
-              <div className="size-16 rounded-2xl bg-blue-600/10 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 mx-auto flex items-center justify-center">
-                <GraduationCap className="size-8" />
+            <div className="py-12 max-w-md mx-auto">
+              <div className="rounded-3xl bg-pass text-pass-text p-7 text-center shadow-pass space-y-4">
+                <div className="size-12 rounded-full bg-white/10 text-white mx-auto flex items-center justify-center">
+                  <GraduationCap className="size-6" />
+                </div>
+                <h2 className="font-serif text-3xl font-bold text-white">Enter Your USN</h2>
+                <p className="text-xs text-white/75 leading-relaxed">
+                  Ballari Institute of Technology &amp; Management. Enter your University Seat Number to view your course attendance.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowStudentLoginModal(true)}
+                  className="w-full h-11 bg-[#E6F2EC] text-[#18221D] rounded-2xl text-xs font-semibold hover:opacity-95 transition-opacity"
+                >
+                  Enter Student USN
+                </button>
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Welcome to BITM Attendance</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Please enter your University Seat Number (USN) to view your course attendance and 85% eligibility status.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowStudentLoginModal(true)}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold shadow-xs transition-all active:scale-[0.98]"
-              >
-                Enter Student USN
-              </button>
             </div>
           )
         ) : (
-          <ProctorDashboard 
+          <ProctorDashboard
             onSelectStudent={handleSelectStudentFromProctor}
             proctorToken={proctorToken}
             onRequireAuth={() => setShowProctorLoginModal(true)}
@@ -252,15 +259,19 @@ export default function App() {
       />
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-950 py-6 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <footer className="border-t border-hairline bg-paper/60 py-5 px-6 text-xs text-ink-soft transition-colors">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <div>
             Contineo Attendance Tracker • Ballari Institute of Technology &amp; Management
           </div>
-          <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400">
-            <a href="/fixture" target="_blank" className="hover:text-slate-900 dark:hover:text-white transition-colors">Contineo SIMS simulator</a>
+          <div className="flex items-center gap-3">
+            <a href="/fixture" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
+              Contineo SIMS simulator
+            </a>
             <span>•</span>
-            <a href="http://localhost:5000/api/health" target="_blank" className="hover:text-slate-900 dark:hover:text-white transition-colors">API health</a>
+            <a href="/api/health" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
+              API health
+            </a>
           </div>
         </div>
       </footer>

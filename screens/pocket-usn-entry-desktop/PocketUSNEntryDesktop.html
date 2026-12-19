@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Pass: USN Entry (Desktop) — Contineo Attendance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            stone: '#F6F3EC',
+            paper: '#FFFFFF',
+            sand: '#EDE8DD',
+            hairline: '#DFD9CC',
+            ink: '#18221D',
+            'ink-soft': '#5B645E',
+            sage: '#2D6A4F',
+            'sage-soft': '#E6F2EC',
+            ochre: '#8A5300',
+            'ochre-soft': '#FDF3DF'
+          },
+          fontFamily: {
+            serif: ['"Fraunces"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-stone text-ink font-sans antialiased min-h-screen flex flex-col justify-between">
+  <!-- Floating Pill Header -->
+  <header class="pt-6 px-6">
+    <div class="max-w-5xl mx-auto rounded-full bg-paper border border-hairline px-5 py-2.5 flex flex-wrap items-center justify-between gap-4 shadow-[0_6px_24px_rgba(24,34,29,0.04)]">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-full bg-ink text-paper font-serif font-semibold text-xs flex items-center justify-center">B</span>
+        <div class="flex items-baseline gap-2">
+          <span class="font-serif font-semibold text-base text-ink">Contineo</span>
+          <span class="text-xs text-ink-soft hidden sm:inline">BITM • Attendance SIMS</span>
+        </div>
+      </div>
+
+      <button type="button" class="text-xs font-medium text-ink-soft hover:text-ink transition-colors inline-flex items-center gap-1.5">
+        <span class="material-symbols-outlined text-base">lock</span>
+        Faculty login
+      </button>
+    </div>
+  </header>
+
+  <!-- Centered Pocket Pass Card -->
+  <main class="flex-1 px-6 py-12 flex items-center justify-center">
+    <section class="w-full max-w-md rounded-3xl bg-ink text-paper p-8 flex flex-col gap-6 shadow-[0_18px_48px_rgba(24,34,29,0.16)]">
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-xs text-paper/75 uppercase tracking-wider">BITM • SIMS PORTAL</span>
+        <span class="w-10 h-10 rounded-full bg-paper/10 flex items-center justify-center text-paper">
+          <span class="material-symbols-outlined text-xl">school</span>
+        </span>
+      </div>
+
+      <div>
+        <h1 class="font-serif font-bold text-4xl tracking-tight text-paper">Enter Your USN</h1>
+        <p class="text-sm text-paper/75 mt-2 leading-relaxed">
+          Ballari Institute of Technology &amp; Management. Enter your University Seat Number to view your course attendance.
+        </p>
+      </div>
+
+      <form id="desktopEntryForm" class="flex flex-col gap-3.5">
+        <label for="desktopUsn" class="text-xs font-medium uppercase tracking-wider text-paper/80">
+          University Seat Number (USN)
+        </label>
+        <input
+          id="desktopUsn"
+          type="text"
+          placeholder="E.G. 3BR23CS001"
+          autocomplete="off"
+          class="w-full h-12 px-4 rounded-2xl bg-paper text-ink font-mono text-sm uppercase tracking-wider placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-soft"
+        />
+        <a href="../concept-editorial-bento/ConceptEditorialBento.html" class="w-full h-12 rounded-2xl bg-sage-soft text-ink font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity mt-1">
+          <span>View My Attendance</span>
+          <span class="material-symbols-outlined text-base">arrow_forward</span>
+        </a>
+      </form>
+    </section>
+  </main>
+
+  <footer class="px-6 py-5 border-t border-hairline bg-paper/60">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-soft">
+      <span>Contineo Attendance Tracker • Ballari Institute of Technology &amp; Management</span>
+      <span>Contineo SIMS simulator • API health</span>
+    </div>
+  </footer>
+</body>
+</html>
