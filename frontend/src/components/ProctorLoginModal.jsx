@@ -1,6 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { BadgeCheck, ArrowRight, X, AlertCircle, Loader2, ArrowLeft, Copy, Check } from 'lucide-react';
+import { BadgeCheck, ArrowRight, X, AlertCircle, Loader2, ArrowLeft, Copy, Check, BookOpen, Download } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+
+const EXTENSION_ZIP_URL = 'https://github.com/bkeshava636-dot/conti-attnd/raw/main/contineo-attendance-collector.zip';
+
+function ProctorQuickGuide() {
+  return (
+    <div className="rounded-2xl bg-stone border border-hairline p-3.5 space-y-2.5 text-[11px] text-ink-soft">
+      <div className="flex items-center gap-1.5 text-ink font-semibold text-xs">
+        <BookOpen className="size-3.5 text-sage shrink-0" aria-hidden="true" />
+        <span>Quick Setup Manual for Proctors</span>
+      </div>
+      <ol className="space-y-1.5 list-decimal list-inside leading-relaxed">
+        <li>Create your account using your BITM email, password, and department invite code.</li>
+        <li>
+          Install the{' '}
+          <a
+            href={EXTENSION_ZIP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-sage hover:underline inline-flex items-center gap-0.5"
+          >
+            Chrome Extension (.zip)
+            <Download className="size-3" aria-hidden="true" />
+          </a>{' '}
+          (extract &rarr; <code className="font-mono text-ink">chrome://extensions</code> &rarr; Developer mode &rarr; Load unpacked).
+        </li>
+        <li>Your extension connects automatically on signup (or click <strong>Connect Extension</strong> on your dashboard later).</li>
+        <li>Just log in to <strong className="text-ink">bitm.contineo.in</strong> — your mentees sync automatically from the Counselling tab.</li>
+      </ol>
+    </div>
+  );
+}
 
 function broadcastExtensionConnect({ syncKey, proctorId, proctorName }) {
   try {
@@ -203,6 +234,8 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
                 </p>
               </div>
 
+              <ProctorQuickGuide />
+
               <button
                 type="button"
                 onClick={handleEnterDashboard}
@@ -395,6 +428,8 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
                       </>
                     )}
                   </button>
+
+                  <ProctorQuickGuide />
                 </form>
               )}
             </>
