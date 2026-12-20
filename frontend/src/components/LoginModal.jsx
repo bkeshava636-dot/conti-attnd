@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { GraduationCap, ArrowRight, AlertCircle, X, Loader2 } from 'lucide-react';
+import { GraduationCap, ArrowRight, AlertCircle, X, Loader2, Lock } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
-export default function LoginModal({ onLogin, error, onClose }) {
+export default function LoginModal({ onLogin, error, onClose, onOpenProctorLogin }) {
   const [usnInput, setUsnInput] = useState('');
   const [loading, setLoading] = useState(false);
   const dialogRef = useRef(null);
@@ -51,12 +52,42 @@ export default function LoginModal({ onLogin, error, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 bg-stone/95 backdrop-blur-[2px] flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-stone/95 backdrop-blur-[2px] flex flex-col justify-between p-4 sm:p-6 z-50 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-title"
     >
-      <div ref={dialogRef} className="w-full max-w-md flex flex-col gap-4 relative">
+      {/* Top Pocket Header with Faculty Login */}
+      {!onClose && (
+        <div className="max-w-5xl w-full mx-auto rounded-full bg-paper border border-hairline px-4 sm:px-5 py-2 flex items-center justify-between gap-3 shadow-pill">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BrandLogo className="size-8 rounded-lg shrink-0 dark:ring-1 dark:ring-white/15" />
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="font-serif font-semibold text-sm sm:text-base text-ink truncate">
+                Contineo
+              </span>
+              <span className="text-[11px] text-ink-soft hidden sm:inline truncate">
+                BITM • Attendance SIMS
+              </span>
+            </div>
+          </div>
+
+          {onOpenProctorLogin && (
+            <button
+              type="button"
+              onClick={onOpenProctorLogin}
+              className="h-8 px-3 rounded-full bg-paper border border-hairline text-xs font-medium text-ink inline-flex items-center gap-1.5 hover:bg-sand/60 transition-colors shrink-0"
+            >
+              <Lock className="size-3.5 text-ink-soft" aria-hidden="true" />
+              <span className="hidden sm:inline">Faculty login</span>
+              <span className="sm:hidden">Faculty</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="flex-1 flex items-center justify-center py-6">
+        <div ref={dialogRef} className="w-full max-w-md flex flex-col gap-4 relative">
         {/* Centered Pocket Pass Card */}
         <section className="rounded-3xl bg-pass text-pass-text border border-white/10 p-6 sm:p-8 flex flex-col gap-5 sm:gap-6 shadow-pass relative">
           <div className="flex items-center justify-between gap-3">
@@ -152,7 +183,14 @@ export default function LoginModal({ onLogin, error, onClose }) {
             3BR23CS001
           </button>
         </div>
+        </div>
       </div>
+
+      {!onClose && (
+        <footer className="max-w-5xl w-full mx-auto text-center text-[11px] text-ink-soft py-1">
+          Contineo Attendance Tracker • Ballari Institute of Technology &amp; Management
+        </footer>
+      )}
     </div>
   );
 }

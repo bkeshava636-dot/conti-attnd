@@ -163,6 +163,7 @@ export default function App() {
     }
     setProctorToken(token);
     setShowProctorLoginModal(false);
+    setShowStudentLoginModal(false);
     setCurrentView('proctor');
     showNotification(`Signed in as ${profile?.name || 'Faculty'}`);
   };
@@ -250,11 +251,12 @@ export default function App() {
       </main>
 
       {/* Student Login Switcher Modal */}
-      {showStudentLoginModal && (
+      {showStudentLoginModal && !showProctorLoginModal && (
         <LoginModal
           onLogin={(usn) => fetchStudentAttendance(usn)}
           error={loginError}
           onClose={studentData ? () => setShowStudentLoginModal(false) : null}
+          onOpenProctorLogin={handleOpenProctorLogin}
         />
       )}
 
