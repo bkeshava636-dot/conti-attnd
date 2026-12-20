@@ -526,7 +526,7 @@
   /**
    * Display a non-intrusive floating toast notification on the Contineo webpage
    */
-  function showInPageToast(count, queuedOffline = false, errorMsg = null) {
+  function showInPageToast(count, queuedOffline = false, errorMsg = null, customSuccessMsg = null) {
     if (typeof document === 'undefined') return;
 
     const existing = document.getElementById('contineo-autosync-toast');
@@ -562,12 +562,16 @@
     `;
 
     const icon = isError ? '⚠️' : (queuedOffline ? '⏳' : '⚡');
-    const title = isError ? 'Auto-Sync Failed' : (queuedOffline ? 'Attendance Queued Offline' : 'Attendance Auto-Synced');
+    const title = isError
+      ? 'Auto-Sync Failed'
+      : (customSuccessMsg ? 'Extension Connected' : (queuedOffline ? 'Attendance Queued Offline' : 'Attendance Auto-Synced'));
     const subtext = isError
       ? errorMsg
-      : (queuedOffline
-        ? `${count} students stored locally. Will upload when back online.`
-        : `${count} students updated on BITM Attendance Tracker.`);
+      : (customSuccessMsg
+        ? customSuccessMsg
+        : (queuedOffline
+          ? `${count} students stored locally. Will upload when back online.`
+          : `${count} students updated on BITM Attendance Tracker.`));
 
     toast.innerHTML = `
       <div style="font-size: 18px; line-height: 1;">${icon}</div>
@@ -704,8 +708,173 @@
   }
 
   /**
+   * Determine if the current page is likely an authenticated Contineo page
+   * (not a login screen).
+   */
+  function isLikelyLoggedInPortalPage() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const href = (window.location.href || '').toLowerCase();
+    if (href.includes('login') || href.includes('signin') || href.includes('auth')) return false;
+    const passwordInput = document.querySelector('input[type="password"]');
+    if (passwordInput && passwordInput.offsetParent !== null) return false;
+    return true;
+  }
+
+  /**
+   * Locate the Counselling / Attendance page URL from saved storage or top navigation links.
+   */
+  function findAttendancePageUrl(rememberedUrl) {
+    try {
+      const origin = window.location.origin;
+
+      // Prefer an explicit saved/configured same-origin URL if valid
+      if (rememberedUrl) {
+        try {
+          const parsed = new URL(rememberedUrl, window.location.href);
+          if (parsed.origin === origin && parsed.href !== window.location.href) {
+            return parsed.href;
+          }
+        } catch (e) {}
+      }
+
+      // Scan page links for Counselling / Attendance tab (top nav / header links prioritized)
+      const links = Array.from(document.querySelectorAll('a[href]'));
+      const candidates = [];
+
+      for (const link of links) {
+        const rawHref = (link.getAttribute('href') || '').trim();
+        if (!rawHref || rawHref.startsWith('#') || rawHref.toLowerCase().startsWith('javascript:')) continue;
+
+        let resolvedUrl;
+        try {
+          resolvedUrl = new URL(rawHref, window.location.href);
+        } catch (e) {
+          continue;
+        }
+
+        if (resolvedUrl.origin !== origin) continue;
+        if (resolvedUrl.href === window.location.href) continue;
+
+        const lowerHref = resolvedUrl.href.toLowerCase();
+        const lowerText = (getNodeText(link) || '').toLowerCase().trim();
+        if (lowerHref.includes('logout') || lowerText.includes('logout') || lowerText.includes('sign out')) continue;
+
+        let score = 0;
+        if (lowerText.includes('counselling') || lowerText.includes('counseling')) score += 10;
+        if (lowerHref.includes('counselling') || lowerHref.includes('counseling')) score += 8;
+        if (lowerText.includes('attendance')) score += 6;
+        if (lowerHref.includes('attendance')) score += 5;
+        if (lowerText.includes('mentee') || lowerText.includes('proctor')) score += 3;
+
+        if (score > 0) {
+          if (link.closest('header, nav, .navbar, .nav, .top-header, .menu')) {
+            score += 4;
+          }
+          candidates.push({ url: resolvedUrl.href, score });
+        }
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      return candidates.length > 0 ? candidates[0].url : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  let isBackgroundFetching = false;
+  const PORTAL_FETCH_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+
+  /**
+   * Automatically fetch the Counselling / Attendance page in the background when the
+   * proctor opens their Contineo dashboard (no need to click into Counselling manually).
+   */
+  async function tryBackgroundPortalSync(stored) {
+    if (isBackgroundFetching) return;
+    if (typeof window === 'undefined' || window.self !== window.top) return;
+    if (window.location.protocol === 'file:') return;
+    if (!isLikelyLoggedInPortalPage()) return;
+
+    const now = Date.now();
+    const lastFetch = Number(stored.lastPortalFetchTimestamp || 0);
+    if (now - lastFetch < PORTAL_FETCH_COOLDOWN_MS) return;
+
+    const targetUrl = findAttendancePageUrl(stored.rememberedAttendanceUrl);
+    if (!targetUrl) return;
+
+    isBackgroundFetching = true;
+    try {
+      console.log(`[Contineo Extension] Portal dashboard detected. Background-fetching Counselling page: ${targetUrl}`);
+      const res = await fetch(targetUrl, {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store'
+      });
+
+      if (!res.ok) {
+        console.warn(`[Contineo Extension] Background fetch returned HTTP ${res.status}`);
+        return;
+      }
+
+      // Abort if server redirected back to login page
+      const finalUrl = (res.url || '').toLowerCase();
+      if (finalUrl.includes('login') || finalUrl.includes('signin')) {
+        console.log('[Contineo Extension] Background fetch redirected to login; waiting for proctor sign-in.');
+        return;
+      }
+
+      const html = await res.text();
+      if (typeof DOMParser === 'undefined') return;
+      const parsedDoc = new DOMParser().parseFromString(html, 'text/html');
+      const report = extractAllStudents(parsedDoc);
+      report.url = res.url || targetUrl;
+
+      await chrome.storage.local.set({ lastPortalFetchTimestamp: now });
+
+      if (!report.students || report.students.length === 0) {
+        console.log('[Contineo Extension] Background HTML fetch found 0 student tables.');
+        if (stored.backgroundTabFallbackEnabled) {
+          chrome.runtime.sendMessage({
+            action: 'REQUEST_BACKGROUND_TAB_SYNC',
+            targetUrl: res.url || targetUrl
+          }, (tabRes) => {
+            if (chrome.runtime.lastError) return;
+            if (tabRes && tabRes.success) {
+              showInPageToast(tabRes.count, tabRes.queuedOffline);
+            }
+          });
+        }
+        return;
+      }
+
+      await chrome.storage.local.set({ rememberedAttendanceUrl: res.url || targetUrl });
+
+      isAutoSyncing = true;
+      chrome.runtime.sendMessage({
+        action: 'AUTO_DETECTED_PAGE_SYNC',
+        report
+      }, (syncRes) => {
+        isAutoSyncing = false;
+        if (chrome.runtime.lastError) {
+          console.warn('[Contineo Extension] Background auto-sync message error:', chrome.runtime.lastError.message);
+          return;
+        }
+        if (syncRes && syncRes.success) {
+          showInPageToast(syncRes.count, syncRes.queuedOffline);
+        } else if (syncRes && syncRes.error) {
+          showInPageToast(0, false, syncRes.error);
+        }
+      });
+    } catch (err) {
+      console.warn('[Contineo Extension] Background Counselling fetch skipped:', err.message);
+    } finally {
+      isBackgroundFetching = false;
+    }
+  }
+
+  /**
    * Automatic Detection & Auto-Sync Engine
-   * Fires on page load / DOM mutation when student attendance tables are present.
+   * Fires on page load / DOM mutation when student attendance tables are present,
+   * or silently fetches the Counselling page when on any logged-in Contineo dashboard.
    */
   let isAutoSyncing = false;
 
@@ -715,7 +884,12 @@
     if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
 
     try {
-      const stored = await chrome.storage.local.get(['pageAutoSyncEnabled']);
+      const stored = await chrome.storage.local.get([
+        'pageAutoSyncEnabled',
+        'rememberedAttendanceUrl',
+        'lastPortalFetchTimestamp',
+        'backgroundTabFallbackEnabled'
+      ]);
       
       // If Auto-Sync is OFF, offer the in-page Manual Sync button instead
       if (stored.pageAutoSyncEnabled === false) {
@@ -731,7 +905,18 @@
       if (existingManualBtn) existingManualBtn.remove();
 
       const report = extractAllStudents(document);
-      if (!report.students || report.students.length === 0) return;
+      if (!report.students || report.students.length === 0) {
+        // Not directly on the Counselling attendance page — silently fetch it in background
+        await tryBackgroundPortalSync(stored);
+        return;
+      }
+
+      // Save this URL so future dashboard visits know exactly where to fetch from
+      if (typeof window !== 'undefined' && window.location?.href && window.location.protocol !== 'file:') {
+        if (stored.rememberedAttendanceUrl !== window.location.href) {
+          await chrome.storage.local.set({ rememberedAttendanceUrl: window.location.href });
+        }
+      }
 
       // Fingerprint based on student count, USNs, and attendance values
       const signature = `${report.students.length}_` + 
@@ -793,6 +978,7 @@
             sessionStorage.removeItem('contineo_autosync_sig');
             sessionStorage.removeItem('contineo_autosync_time');
           } catch (e) {}
+          chrome.storage.local.remove(['lastPortalFetchTimestamp']).catch(() => {});
         }
         checkAndAutoSync();
       }
@@ -822,6 +1008,52 @@
         if (document.body) observer.observe(document.body, { childList: true, subtree: true });
       });
     }
+  }
+
+  // Auto-Connect Bridge: receive personal sync key automatically from the web portal
+  if (typeof window !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    window.addEventListener('message', async (event) => {
+      if (event.source !== window) return;
+      const data = event.data;
+      if (!data || data.type !== 'CONTINEO_EXTENSION_AUTOCONNECT' || !data.syncKey) return;
+
+      const trustedOrigins = new Set([
+        'https://conti-attnd.vercel.app',
+        'http://localhost:5173',
+        'http://localhost:10000',
+        'http://127.0.0.1:5173',
+        'http://127.0.0.1:10000'
+      ]);
+
+      try {
+        const stored = await chrome.storage.local.get(['backendUrl']);
+        if (stored.backendUrl) {
+          trustedOrigins.add(new URL(stored.backendUrl).origin);
+        }
+      } catch (e) {}
+
+      if (!trustedOrigins.has(event.origin)) {
+        console.warn('[Contineo Extension] Ignored Auto-Connect message from untrusted origin:', event.origin);
+        return;
+      }
+
+      chrome.runtime.sendMessage(
+        {
+          action: 'AUTO_CONNECT_PROCTOR',
+          backendUrl: data.backendUrl || event.origin,
+          syncKey: data.syncKey,
+          proctorName: data.proctorName || ''
+        },
+        (res) => {
+          if (chrome.runtime.lastError) return;
+          if (res && res.success) {
+            showInPageToast(0, false, null, `Connected as ${res.name || res.proctorId}`);
+          } else if (res && res.error) {
+            showInPageToast(0, false, res.error);
+          }
+        }
+      );
+    });
   }
 
   // Node.js test environment export

@@ -27,7 +27,7 @@
         </div>
         <div class="brand-title-wrap">
           <span class="brand-title">Contineo Sync</span>
-          <span class="brand-sims-tag" id="extension-version-tag">v1.6.1</span>
+          <span class="brand-sims-tag" id="extension-version-tag">v1.8.0</span>
         </div>
       </div>
       <div class="header-actions">
@@ -110,7 +110,7 @@
           <span class="autosync-status active" id="page-autosync-status-badge">Active</span>
         </div>
         <div class="autosync-subtext" id="page-autosync-info-text">
-          Automatically pushes attendance whenever you open a Contineo roster.
+          Syncs automatically when you open Contineo dashboard or Counselling tab.
         </div>
 
         <div class="toggle-divider"></div>
@@ -224,11 +224,16 @@
           <input type="text" id="input-backend-url" placeholder="https://conti-attnd.vercel.app" />
         </div>
         <div class="form-group">
-          <label for="input-proctor-token">Proctor Security Passkey</label>
-          <input type="password" id="input-proctor-token" placeholder="Passkey" />
+          <label for="input-proctor-token">Personal Sync Key</label>
+          <input type="password" id="input-proctor-token" placeholder="Paste your unique proctor sync key" />
         </div>
-        <div class="settings-actions">
+        <div class="form-group">
+          <label for="input-attendance-url">Counselling Page URL (auto-learned)</label>
+          <input type="text" id="input-attendance-url" placeholder="Auto-detected from Counselling tab" />
+        </div>
+        <div class="settings-actions" style="display:flex; gap:6px;">
           <button id="btn-save-settings" class="btn-save" type="button">Save Settings</button>
+          <button id="btn-disconnect-proctor" class="btn-save" type="button" style="background-color: var(--ochre-soft); color: var(--ochre); border: 1px solid var(--ochre);">Disconnect</button>
         </div>
       </div>
     </div>

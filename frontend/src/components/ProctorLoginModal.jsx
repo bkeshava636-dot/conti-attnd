@@ -1,11 +1,33 @@
 import React, { useState, useEffect } from 'react';
-import { BadgeCheck, ArrowRight, X, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
+import { BadgeCheck, ArrowRight, X, AlertCircle, Loader2, ArrowLeft, Copy, Check } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 
+function broadcastExtensionConnect({ syncKey, proctorId, proctorName }) {
+  try {
+    window.postMessage(
+      {
+        type: 'CONTINEO_EXTENSION_AUTOCONNECT',
+        backendUrl: window.location.origin,
+        syncKey,
+        proctorId,
+        proctorName
+      },
+      window.location.origin
+    );
+  } catch (e) {}
+}
+
 export default function ProctorLoginModal({ onClose, onSuccess }) {
+  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [proctorIdInput, setProctorIdInput] = useState('');
   const [keyInput, setKeyInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [createdResult, setCreatedResult] = useState(null);
+  const [copiedKey, setCopiedKey] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -15,7 +37,7 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const handleSubmit = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     if (!keyInput.trim()) return;
     setLoading(true);
@@ -25,15 +47,22 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
       const res = await fetch('/api/auth/proctor-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secretKey: keyInput.trim() })
+        body: JSON.stringify({
+          proctorId: proctorIdInput.trim(),
+          secretKey: keyInput.trim()
+        })
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error('Invalid proctor security passkey. Access denied.');
+        throw new Error(data.error || 'Invalid proctor credentials or sync key. Access denied.');
       }
 
-      const data = await res.json();
-      onSuccess(data.token);
+      onSuccess(data.token, {
+        proctorId: data.proctorId,
+        name: data.name || data.proctorId,
+        email: data.email || ''
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -41,9 +70,63 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
     }
   };
 
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    if (!nameInput.trim() || !emailInput.trim() || !keyInput.trim() || !inviteCodeInput.trim()) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/auth/proctor-register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: nameInput.trim(),
+          email: emailInput.trim(),
+          passkey: keyInput.trim(),
+          inviteCode: inviteCodeInput.trim()
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not create proctor account.');
+      }
+
+      // Automatically hand the personal sync key straight to the Chrome extension
+      broadcastExtensionConnect({
+        syncKey: data.syncKey,
+        proctorId: data.proctorId,
+        proctorName: data.name
+      });
+
+      setCreatedResult(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyKey = () => {
+    if (!createdResult?.syncKey) return;
+    navigator.clipboard.writeText(createdResult.syncKey);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 2000);
+  };
+
+  const handleEnterDashboard = () => {
+    if (!createdResult) return;
+    onSuccess(createdResult.token, {
+      proctorId: createdResult.proctorId,
+      name: createdResult.name || createdResult.proctorId,
+      email: createdResult.email || ''
+    });
+  };
+
   return (
     <div
-      className="fixed inset-0 bg-stone/95 backdrop-blur-[2px] flex flex-col justify-between p-4 z-50"
+      className="fixed inset-0 bg-stone/95 backdrop-blur-[2px] flex flex-col justify-between p-4 z-50 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="proctor-auth-title"
@@ -68,8 +151,8 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
         </button>
       </div>
 
-      {/* Centered Faculty Login Pass */}
-      <div className="flex-1 flex items-center justify-center">
+      {/* Centered Faculty Login / Register Pass */}
+      <div className="flex-1 flex items-center justify-center py-6">
         <section className="rounded-3xl bg-paper border border-hairline p-6 sm:p-7 flex flex-col gap-5 max-w-md w-full shadow-card relative">
           <button
             type="button"
@@ -89,67 +172,233 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
             </span>
           </div>
 
-          <div>
-            <h2
-              id="proctor-auth-title"
-              className="font-serif font-bold text-3xl tracking-tight text-ink"
-            >
-              Faculty Login
-            </h2>
-            <p className="text-xs text-ink-soft mt-1.5 leading-relaxed">
-              Enter your BITM proctor security passkey to manage course attendance records.
-            </p>
-          </div>
+          {createdResult ? (
+            <div className="flex flex-col gap-4">
+              <div>
+                <h2 id="proctor-auth-title" className="font-serif font-bold text-2xl tracking-tight text-ink">
+                  Account Ready
+                </h2>
+                <p className="text-xs text-ink-soft mt-1.5 leading-relaxed">
+                  Welcome, <strong className="text-ink">{createdResult.name}</strong>. Your Chrome extension was notified to auto-connect.
+                </p>
+              </div>
 
-          {error && (
-            <div
-              className="p-3 bg-ochre-soft border border-ochre/30 rounded-2xl flex items-center gap-2.5 text-xs text-ochre"
-              role="alert"
-            >
-              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-              <span className="font-medium">{error}</span>
+              <div className="rounded-2xl bg-stone border border-hairline p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-ink-soft">Backup Personal Sync Key</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyKey}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sage hover:opacity-80"
+                  >
+                    {copiedKey ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    <span>{copiedKey ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <p className="font-mono text-[11px] text-ink break-all select-all">
+                  {createdResult.syncKey}
+                </p>
+                <p className="text-[10.5px] text-ink-soft">
+                  Only needed if you install the extension later or switch laptops.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleEnterDashboard}
+                className="w-full h-12 rounded-2xl bg-ink text-paper font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
+              >
+                <span>Go to My Dashboard</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
             </div>
-          )}
+          ) : (
+            <>
+              <div>
+                <h2
+                  id="proctor-auth-title"
+                  className="font-serif font-bold text-3xl tracking-tight text-ink"
+                >
+                  {mode === 'login' ? 'Faculty Login' : 'Create Account'}
+                </h2>
+                <p className="text-xs text-ink-soft mt-1.5 leading-relaxed">
+                  {mode === 'login'
+                    ? 'Sign in with your BITM email and password to manage your mentees.'
+                    : 'Set up your proctor account once. Your Chrome extension connects automatically.'}
+                </p>
+              </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="proctor-key" className="text-xs font-medium text-ink">
-                Proctor security passkey
-              </label>
-              <input
-                id="proctor-key"
-                type="password"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="Enter passkey"
-                required
-                autoFocus
-                className="w-full h-11 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-              />
-            </div>
+              {/* Mode Switcher */}
+              <div className="flex items-center bg-stone p-1 rounded-full border border-hairline" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  onClick={() => { setMode('login'); setError(null); }}
+                  className={`flex-1 h-8 rounded-full text-xs font-medium transition-colors ${
+                    mode === 'login' ? 'bg-paper text-ink shadow-sm border border-hairline' : 'text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  onClick={() => { setMode('register'); setError(null); }}
+                  className={`flex-1 h-8 rounded-full text-xs font-medium transition-colors ${
+                    mode === 'register' ? 'bg-paper text-ink shadow-sm border border-hairline' : 'text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading || !keyInput.trim()}
-              className="w-full h-12 rounded-2xl bg-ink text-paper font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 transition-opacity mt-1"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  <span>Verifying credentials...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In to Contineo</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </>
+              {error && (
+                <div
+                  className="p-3 bg-ochre-soft border border-ochre/30 rounded-2xl flex items-center gap-2.5 text-xs text-ochre"
+                  role="alert"
+                >
+                  <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="font-medium">{error}</span>
+                </div>
               )}
-            </button>
-          </form>
 
-          <p className="text-[11px] text-ink-soft text-center pt-1">
-            Student access is restricted to their individual seat number.
-          </p>
+              {mode === 'login' ? (
+                <form onSubmit={handleLogin} className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="proctor-id" className="text-xs font-medium text-ink">
+                      Email or Proctor ID <span className="text-ink-soft font-normal">(optional with sync key)</span>
+                    </label>
+                    <input
+                      id="proctor-id"
+                      type="text"
+                      value={proctorIdInput}
+                      onChange={(e) => setProctorIdInput(e.target.value)}
+                      placeholder="proctor@bitm.edu.in"
+                      autoFocus
+                      className="w-full h-11 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="proctor-key" className="text-xs font-medium text-ink">
+                      Password or Sync Key
+                    </label>
+                    <input
+                      id="proctor-key"
+                      type="password"
+                      value={keyInput}
+                      onChange={(e) => setKeyInput(e.target.value)}
+                      placeholder="Enter password"
+                      required
+                      className="w-full h-11 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || !keyInput.trim()}
+                    className="w-full h-12 rounded-2xl bg-ink text-paper font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 transition-opacity mt-1"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        <span>Verifying credentials...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Sign In to Contineo</span>
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleRegister} className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="reg-name" className="text-xs font-medium text-ink">
+                      Full Name
+                    </label>
+                    <input
+                      id="reg-name"
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      placeholder="Prof. Sharma"
+                      required
+                      autoFocus
+                      className="w-full h-10 px-4 rounded-2xl bg-stone border border-hairline text-sm text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="reg-email" className="text-xs font-medium text-ink">
+                      Email
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="sharma@bitm.edu.in"
+                      required
+                      className="w-full h-10 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="reg-pass" className="text-xs font-medium text-ink">
+                      Choose Password
+                    </label>
+                    <input
+                      id="reg-pass"
+                      type="password"
+                      value={keyInput}
+                      onChange={(e) => setKeyInput(e.target.value)}
+                      placeholder="At least 6 characters"
+                      minLength={6}
+                      required
+                      className="w-full h-10 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="reg-invite" className="text-xs font-medium text-ink">
+                      Department Invite Code
+                    </label>
+                    <input
+                      id="reg-invite"
+                      type="text"
+                      value={inviteCodeInput}
+                      onChange={(e) => setInviteCodeInput(e.target.value)}
+                      placeholder="Enter invite code"
+                      required
+                      className="w-full h-10 px-4 rounded-2xl bg-stone border border-hairline text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || !nameInput.trim() || !emailInput.trim() || !keyInput.trim() || !inviteCodeInput.trim()}
+                    className="w-full h-12 rounded-2xl bg-ink text-paper font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 transition-opacity mt-1"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        <span>Creating account...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Create Proctor Account</span>
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </>
+          )}
         </section>
       </div>
 

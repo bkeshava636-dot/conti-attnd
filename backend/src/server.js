@@ -2,15 +2,63 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const crypto = require('crypto');
 const repo = require('./db/repository');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
 const PROCTOR_SECRET_KEY = process.env.PROCTOR_SECRET_KEY || 'demo-proctor-secret-key-bitm';
-const ALLOWED_PROCTOR_KEYS = [
-  process.env.PROCTOR_SECRET_KEY,
-  'demo-proctor-secret-key-bitm'
-].filter(Boolean);
+const SESSION_SECRET = process.env.SESSION_SECRET || PROCTOR_SECRET_KEY;
+
+function verifyInviteCode(provided) {
+  const configured = process.env.PROCTOR_INVITE_CODE || (process.env.VERCEL ? '' : 'BITM-CSE-2026');
+  if (!configured) {
+    return { configured: false, valid: false };
+  }
+  const a = Buffer.from(String(provided || '').trim());
+  const b = Buffer.from(configured.trim());
+  if (a.length !== b.length) return { configured: true, valid: false };
+  return { configured: true, valid: crypto.timingSafeEqual(a, b) };
+}
+
+function signProctorToken(proctor) {
+  const expiresAt = Date.now() + 8 * 3600 * 1000;
+  const payloadObj = {
+    proctorId: proctor.id,
+    name: proctor.name,
+    role: proctor.role || 'PROCTOR',
+    exp: expiresAt
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+  return {
+    token: `proc_${payloadB64}.${sig}`,
+    expiresAt: new Date(expiresAt).toISOString()
+  };
+}
+
+function verifyProctorToken(rawToken) {
+  if (!rawToken || !rawToken.startsWith('proc_')) return null;
+  const body = rawToken.slice(5);
+  const dotIdx = body.lastIndexOf('.');
+  if (dotIdx <= 0) return null;
+
+  const payloadB64 = body.slice(0, dotIdx);
+  const providedSig = body.slice(dotIdx + 1);
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+
+  const a = Buffer.from(providedSig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!parsed.proctorId || !parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
 
 // Process crash guards
 process.on('uncaughtExceptionMonitor', (err) => {
@@ -76,58 +124,125 @@ if (require('fs').existsSync(frontendDist)) {
 }
 
 // -----------------------------------------------------------------------------
-// PROCTOR LOGIN & EPHEMERAL SESSION ISSUANCE
+// PROCTOR LOGIN & SIGNED EPHEMERAL SESSION ISSUANCE
 // -----------------------------------------------------------------------------
-app.post('/api/auth/proctor-login', (req, res) => {
-  const { secretKey, proctorId = 'proctor-bitm-cse-01' } = req.body;
-  if (!secretKey) {
-    return res.status(400).json({ error: 'Missing proctor key' });
+app.post('/api/auth/proctor-login', async (req, res) => {
+  try {
+    const { secretKey, proctorId = '' } = req.body || {};
+    if (!secretKey) {
+      return res.status(400).json({ error: 'Missing proctor key' });
+    }
+
+    const proctor = await repo.authenticateProctor(proctorId, secretKey);
+    if (!proctor) {
+      return res.status(401).json({ error: 'Invalid proctor credentials' });
+    }
+
+    const { token, expiresAt } = signProctorToken(proctor);
+
+    res.json({
+      success: true,
+      token,
+      proctorId: proctor.id,
+      name: proctor.name,
+      email: proctor.email,
+      department: proctor.department,
+      role: proctor.role,
+      expiresAt
+    });
+  } catch (err) {
+    console.error('[API Error /proctor-login]:', err);
+    res.status(500).json({ error: 'Login failed', message: err.message });
   }
-
-  if (!ALLOWED_PROCTOR_KEYS.includes(secretKey)) {
-    return res.status(401).json({ error: 'Invalid proctor credentials' });
-  }
-
-  // Issue ephemeral session token (valid for 8 hours)
-  const expiresAt = Date.now() + 8 * 3600 * 1000;
-  const sessionPayload = `${proctorId}:${expiresAt}`;
-  const ephemeralToken = `proc_${Buffer.from(sessionPayload).toString('base64')}`;
-
-  res.json({
-    success: true,
-    token: ephemeralToken,
-    proctorId,
-    expiresAt: new Date(expiresAt).toISOString()
-  });
 });
 
-// Middleware for Proctor Authentication
-function requireProctorAuth(req, res, next) {
+app.post('/api/auth/proctor-register', async (req, res) => {
+  try {
+    const { name, email, passkey, inviteCode, department } = req.body || {};
+    if (!name || !email || !passkey || !inviteCode) {
+      return res.status(400).json({ error: 'Name, email, password, and invite code are required.' });
+    }
+    if (String(passkey).trim().length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+
+    const inviteCheck = verifyInviteCode(inviteCode);
+    if (!inviteCheck.configured) {
+      return res.status(503).json({
+        error: 'Proctor registration is not configured. Set PROCTOR_INVITE_CODE in Vercel environment variables.'
+      });
+    }
+    if (!inviteCheck.valid) {
+      return res.status(403).json({ error: 'Invalid department invite code.' });
+    }
+
+    const { proctor, syncKey } = await repo.createProctor({
+      name,
+      email,
+      department: department || 'Computer Science & Engineering',
+      passkey
+    });
+
+    const { token, expiresAt } = signProctorToken(proctor);
+
+    res.status(201).json({
+      success: true,
+      token,
+      proctorId: proctor.id,
+      name: proctor.name,
+      email: proctor.email,
+      department: proctor.department,
+      role: proctor.role,
+      syncKey,
+      expiresAt
+    });
+  } catch (err) {
+    if (err.code === 'DUPLICATE_EMAIL') {
+      return res.status(409).json({ error: err.message });
+    }
+    if (err.code === 'INVALID_INPUT') {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error('[API Error /proctor-register]:', err);
+    res.status(500).json({ error: 'Registration failed', message: err.message });
+  }
+});
+
+// Middleware for Proctor Authentication (signed session token OR unique personal sync key)
+async function requireProctorAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader) {
     return res.status(401).json({ error: 'Unauthorized: Missing Authorization header' });
   }
 
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-
-  // Accept direct key (for CI/CD/CLI tests) OR validated ephemeral token
-  if (ALLOWED_PROCTOR_KEYS.includes(token)) {
-    return next();
+  if (!token) {
+    return res.status(401).json({ error: 'Unauthorized: Empty Authorization token' });
   }
 
   if (token.startsWith('proc_')) {
-    try {
-      const decoded = Buffer.from(token.replace('proc_', ''), 'base64').toString('utf8');
-      const [pId, expStr] = decoded.split(':');
-      const exp = parseInt(expStr, 10);
-      if (Date.now() > exp) {
-        return res.status(403).json({ error: 'Forbidden: Proctor session has expired' });
-      }
-      req.proctorId = pId;
-      return next();
-    } catch (e) {
-      return res.status(403).json({ error: 'Forbidden: Malformed proctor session' });
+    const verified = verifyProctorToken(token);
+    if (!verified) {
+      return res.status(403).json({ error: 'Forbidden: Invalid or expired proctor session' });
     }
+    req.proctorId = verified.proctorId;
+    req.proctorName = verified.name;
+    req.proctorRole = verified.role || 'PROCTOR';
+    return next();
+  }
+
+  // Personal extension sync key authentication
+  try {
+    const proctor = await repo.authenticateBySyncKey(token);
+    if (proctor) {
+      req.proctorId = proctor.id;
+      req.proctorName = proctor.name;
+      req.proctorRole = proctor.role || 'PROCTOR';
+      return next();
+    }
+  } catch (err) {
+    console.error('[Auth Error]:', err);
+    return res.status(500).json({ error: 'Authentication verification failed' });
   }
 
   return res.status(403).json({ error: 'Forbidden: Invalid proctor security key' });
@@ -157,7 +272,8 @@ app.get('/api/health', (req, res) => {
 // -----------------------------------------------------------------------------
 app.post('/api/attendance/publish', requireProctorAuth, async (req, res) => {
   try {
-    const { proctorId = 'proctor-bitm-cse-01', semester = 'SEM03', academicPeriod = '2026-27 ODD', students } = req.body;
+    const proctorId = req.proctorId;
+    const { semester = 'SEM03', academicPeriod = '2026-27 ODD', students } = req.body;
 
     if (!students || !Array.isArray(students) || students.length === 0) {
       return res.status(400).json({
@@ -301,12 +417,37 @@ app.post('/api/auth/student-login', async (req, res) => {
 });
 
 // -----------------------------------------------------------------------------
-// PROCTOR / ADMIN ENDPOINTS (Protected with requireProctorAuth)
+// PROCTOR / ADMIN ENDPOINTS (Protected & Strictly Scoped to req.proctorId)
 // -----------------------------------------------------------------------------
+app.get('/api/proctor/me', requireProctorAuth, (req, res) => {
+  res.json({
+    proctorId: req.proctorId,
+    name: req.proctorName || req.proctorId,
+    role: req.proctorRole || 'PROCTOR'
+  });
+});
+
+app.post('/api/proctor/regenerate-sync-key', requireProctorAuth, async (req, res) => {
+  try {
+    const result = await repo.regenerateSyncKey(req.proctorId);
+    res.json({
+      success: true,
+      proctorId: result.proctorId,
+      name: result.name,
+      syncKey: result.syncKey
+    });
+  } catch (err) {
+    console.error('[API Error /regenerate-sync-key]:', err);
+    res.status(500).json({ error: err.message || 'Could not regenerate sync key' });
+  }
+});
+
 app.get('/api/proctor/roster', requireProctorAuth, async (req, res) => {
   try {
-    const roster = await repo.getProctorRoster('proctor-bitm-cse-01');
+    const roster = await repo.getProctorRoster(req.proctorId);
     res.json({
+      proctorId: req.proctorId,
+      proctorName: req.proctorName || req.proctorId,
       count: roster.length,
       roster
     });
@@ -317,7 +458,7 @@ app.get('/api/proctor/roster', requireProctorAuth, async (req, res) => {
 
 app.get('/api/proctor/imports', requireProctorAuth, async (req, res) => {
   try {
-    const imports = await repo.getImportsHistory();
+    const imports = await repo.getImportsHistory(req.proctorId);
     res.json({ count: imports.length, imports });
   } catch (err) {
     res.status(500).json({ error: 'Failed to load imports', message: err.message });

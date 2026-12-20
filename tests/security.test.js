@@ -167,6 +167,160 @@ async function runSecurityAudit() {
   }
   console.log('✅ PASS: Out-of-bounds attendance rejected (HTTP 422)!');
 
+  // Check 6: Multi-Proctor Isolation & Signed Token Tampering
+  console.log('\n[Security Check 6] Testing multi-proctor isolation & token tampering...');
+  // 6a: Tampered token payload must be rejected
+  const tamperedToken = loginData.token.slice(0, -2) + 'XX';
+  const tamperedRes = await fetch(`${baseUrl}/api/proctor/roster`, {
+    headers: { 'Authorization': `Bearer ${tamperedToken}` }
+  });
+  console.log(`- Tampered signed token status: HTTP ${tamperedRes.status} (Expected: 403)`);
+  if (tamperedRes.status !== 403) {
+    console.error('❌ FAIL: Tampered token was accepted!');
+    server.close();
+    process.exit(1);
+  }
+
+  // 6b: Login as Proctor 02 with personal sync key & publish a unique mentee
+  const p2LoginRes = await fetch(`${baseUrl}/api/auth/proctor-login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secretKey: 'sync-bitm-cse-02-demo' })
+  });
+  const p2Login = await p2LoginRes.json();
+  if (!p2Login.success || p2Login.proctorId !== 'proctor-bitm-cse-02') {
+    console.error('❌ FAIL: Proctor 02 personal sync key login failed');
+    server.close();
+    process.exit(1);
+  }
+
+  // Proctor 02 tries to spoof Proctor 01's ID in payload body
+  await fetch(`${baseUrl}/api/attendance/publish`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer sync-bitm-cse-02-demo`
+    },
+    body: JSON.stringify({
+      proctorId: 'proctor-bitm-cse-01', // Attempted spoof
+      students: [
+        {
+          usn: '3BR23CS888',
+          name: 'PROCTOR 2 MENTEE',
+          subjects: [{ course_code: '1BMCS301', attendance_percentage: 88 }]
+        }
+      ]
+    })
+  });
+
+  // Proctor 01 must NOT see Proctor 02's mentee
+  const p1Roster = await (await fetch(`${baseUrl}/api/proctor/roster`, {
+    headers: { 'Authorization': `Bearer ${loginData.token}` }
+  })).json();
+  const p2Roster = await (await fetch(`${baseUrl}/api/proctor/roster`, {
+    headers: { 'Authorization': `Bearer ${p2Login.token}` }
+  })).json();
+
+  const p1HasP2Student = (p1Roster.roster || []).some(s => s.usn === '3BR23CS888');
+  const p2HasOwnStudent = (p2Roster.roster || []).some(s => s.usn === '3BR23CS888');
+  const p2HasP1Student = (p2Roster.roster || []).some(s => s.usn === '3BR23CS001');
+
+  if (p1HasP2Student || !p2HasOwnStudent || p2HasP1Student) {
+    console.error('❌ FAIL: Proctor isolation violated!', { p1HasP2Student, p2HasOwnStudent, p2HasP1Student });
+    server.close();
+    process.exit(1);
+  }
+  console.log('✅ PASS: Multi-proctor isolation & anti-spoofing verified!');
+
+  // Check 7: Invite-code self-registration, duplicate email, and sync key rotation
+  console.log('\n[Security Check 7] Testing proctor self-signup & sync key rotation...');
+  const badInviteRes = await fetch(`${baseUrl}/api/auth/proctor-register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Fake User',
+      email: 'fake@bitm.edu.in',
+      passkey: 'password123',
+      inviteCode: 'WRONG-CODE'
+    })
+  });
+  if (badInviteRes.status !== 403) {
+    console.error('❌ FAIL: Wrong invite code was not rejected!');
+    server.close();
+    process.exit(1);
+  }
+
+  const testEmail = `testproctor_${Date.now()}@bitm.edu.in`;
+  const regRes = await fetch(`${baseUrl}/api/auth/proctor-register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Prof. AutoTest',
+      email: testEmail,
+      passkey: 'securePass123',
+      inviteCode: process.env.PROCTOR_INVITE_CODE || 'BITM-CSE-2026'
+    })
+  });
+  const regData = await regRes.json();
+  if (regRes.status !== 201 || !regData.syncKey || !regData.token) {
+    console.error('❌ FAIL: Valid registration failed:', regRes.status, regData);
+    server.close();
+    process.exit(1);
+  }
+
+  // Case-insensitive duplicate email must be rejected
+  const dupRes = await fetch(`${baseUrl}/api/auth/proctor-register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Duplicate',
+      email: testEmail.toUpperCase(),
+      passkey: 'securePass123',
+      inviteCode: process.env.PROCTOR_INVITE_CODE || 'BITM-CSE-2026'
+    })
+  });
+  if (dupRes.status !== 409) {
+    console.error('❌ FAIL: Duplicate email was not rejected (expected 409, got', dupRes.status, ')');
+    server.close();
+    process.exit(1);
+  }
+
+  // /api/proctor/me works with new sync key
+  const meRes = await fetch(`${baseUrl}/api/proctor/me`, {
+    headers: { Authorization: `Bearer ${regData.syncKey}` }
+  });
+  const meData = await meRes.json();
+  if (meRes.status !== 200 || meData.proctorId !== regData.proctorId) {
+    console.error('❌ FAIL: /api/proctor/me failed for new sync key');
+    server.close();
+    process.exit(1);
+  }
+
+  // Regenerate sync key -> old key revoked, new key works
+  const rotRes = await fetch(`${baseUrl}/api/proctor/regenerate-sync-key`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${regData.token}` }
+  });
+  const rotData = await rotRes.json();
+  if (rotRes.status !== 200 || !rotData.syncKey || rotData.syncKey === regData.syncKey) {
+    console.error('❌ FAIL: Sync key rotation failed');
+    server.close();
+    process.exit(1);
+  }
+
+  const oldKeyCheck = await fetch(`${baseUrl}/api/proctor/me`, {
+    headers: { Authorization: `Bearer ${regData.syncKey}` }
+  });
+  const newKeyCheck = await fetch(`${baseUrl}/api/proctor/me`, {
+    headers: { Authorization: `Bearer ${rotData.syncKey}` }
+  });
+  if (oldKeyCheck.status !== 403 || newKeyCheck.status !== 200) {
+    console.error('❌ FAIL: Old sync key was not invalidated or new key failed');
+    server.close();
+    process.exit(1);
+  }
+  console.log('✅ PASS: Self-registration, duplicate guard, and sync key rotation verified!');
+
   server.close();
 
   console.log('\n====================================================');

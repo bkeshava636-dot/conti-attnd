@@ -1,6 +1,52 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
+
+function hashPasskey(passkey) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(passkey), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPasskey(passkey, storedHash) {
+  if (!passkey || !storedHash || !storedHash.includes(':')) return false;
+  const [salt, keyHex] = storedHash.split(':');
+  const derived = crypto.scryptSync(String(passkey), salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function hashSyncKey(syncKey) {
+  return crypto.createHash('sha256').update(String(syncKey)).digest('hex');
+}
+
+function getDefaultLocalProctors() {
+  const primaryKey = process.env.PROCTOR_SECRET_KEY || 'demo-proctor-secret-key-bitm';
+  return {
+    'proctor-bitm-cse-01': {
+      id: 'proctor-bitm-cse-01',
+      name: 'CSE Proctor 01',
+      email: 'proctor01@bitm.edu.in',
+      department: 'Computer Science & Engineering',
+      role: 'PROCTOR',
+      passkey_hash: hashPasskey(primaryKey),
+      sync_key_hash: hashSyncKey(primaryKey),
+      active: true
+    },
+    'proctor-bitm-cse-02': {
+      id: 'proctor-bitm-cse-02',
+      name: 'CSE Proctor 02',
+      email: 'proctor02@bitm.edu.in',
+      department: 'Computer Science & Engineering',
+      role: 'PROCTOR',
+      passkey_hash: hashPasskey('demo-proctor-secret-key-bitm-02'),
+      sync_key_hash: hashSyncKey('sync-bitm-cse-02-demo'),
+      active: true
+    }
+  };
+}
 
 // Known subjects mapping for 3rd Sem BITM CSE
 const KNOWN_SUBJECTS = {
@@ -45,6 +91,7 @@ class DataRepository {
 
     if (!fs.existsSync(this.storePath)) {
       const initialData = {
+        proctors: getDefaultLocalProctors(),
         students: {},
         subjects: { ...KNOWN_SUBJECTS },
         attendance: {}, // key: `${student_id}_${subject_code}`
@@ -57,9 +104,14 @@ class DataRepository {
   getLocalData() {
     try {
       const raw = fs.readFileSync(this.storePath, 'utf-8');
-      return JSON.parse(raw);
+      const data = JSON.parse(raw);
+      if (!data.proctors || Object.keys(data.proctors).length === 0) {
+        data.proctors = getDefaultLocalProctors();
+        this.saveLocalData(data);
+      }
+      return data;
     } catch (e) {
-      return { students: {}, subjects: { ...KNOWN_SUBJECTS }, attendance: {}, imports: [] };
+      return { proctors: getDefaultLocalProctors(), students: {}, subjects: { ...KNOWN_SUBJECTS }, attendance: {}, imports: [] };
     }
   }
 
@@ -371,20 +423,296 @@ class DataRepository {
   }
 
   /**
-   * Fetch all students summary for proctor dashboard
+   * Authenticate proctor by ID/email + passkey, or unique personal sync key.
+   * Returns sanitized proctor profile or null.
+   */
+  async authenticateProctor(proctorIdOrEmail, secretKey) {
+    if (!secretKey) return null;
+    const cleanKey = String(secretKey).trim();
+    const cleanId = proctorIdOrEmail ? String(proctorIdOrEmail).trim().toLowerCase() : '';
+
+    // Allow direct login via unique personal sync key when no ID is supplied
+    if (!cleanId) {
+      return this.authenticateBySyncKey(cleanKey);
+    }
+
+    if (this.useSupabase) {
+      try {
+        const { data: proctor, error } = await this.supabase
+          .from('proctors')
+          .select('id, name, email, department, role, passkey_hash, sync_key_hash, active')
+          .or(`id.eq.${cleanId},email.eq.${cleanId}`)
+          .eq('active', true)
+          .maybeSingle();
+
+        if (!error && proctor) {
+          const validPasskey = verifyPasskey(cleanKey, proctor.passkey_hash);
+          const validSyncKey = proctor.sync_key_hash && proctor.sync_key_hash === hashSyncKey(cleanKey);
+          if (validPasskey || validSyncKey) {
+            return {
+              id: proctor.id,
+              name: proctor.name,
+              email: proctor.email,
+              department: proctor.department,
+              role: proctor.role || 'PROCTOR'
+            };
+          }
+          return null;
+        }
+      } catch (err) {
+        console.warn('[Supabase authenticateProctor fallback]:', err.message);
+      }
+    } else {
+      const store = this.getLocalData();
+      const proctor = Object.values(store.proctors || {}).find(
+        p => p.active !== false && (p.id.toLowerCase() === cleanId || (p.email || '').toLowerCase() === cleanId)
+      );
+      if (proctor) {
+        const validPasskey = verifyPasskey(cleanKey, proctor.passkey_hash);
+        const validSyncKey = proctor.sync_key_hash && proctor.sync_key_hash === hashSyncKey(cleanKey);
+        if (validPasskey || validSyncKey) {
+          return {
+            id: proctor.id,
+            name: proctor.name,
+            email: proctor.email,
+            department: proctor.department,
+            role: proctor.role || 'PROCTOR'
+          };
+        }
+        return null;
+      }
+    }
+
+    // Legacy single-key fallback (keeps existing deployments working before SQL migration)
+    const fallbackKeys = [process.env.PROCTOR_SECRET_KEY, 'demo-proctor-secret-key-bitm'].filter(Boolean);
+    if (fallbackKeys.includes(cleanKey) && cleanId === 'proctor-bitm-cse-01') {
+      return {
+        id: 'proctor-bitm-cse-01',
+        name: 'CSE Proctor 01',
+        email: 'proctor01@bitm.edu.in',
+        department: 'Computer Science & Engineering',
+        role: 'PROCTOR'
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Authenticate proctor strictly via their unique personal extension sync key
+   */
+  async authenticateBySyncKey(syncKey) {
+    if (!syncKey) return null;
+    const cleanKey = String(syncKey).trim();
+    const digest = hashSyncKey(cleanKey);
+
+    if (this.useSupabase) {
+      try {
+        const { data: proctor, error } = await this.supabase
+          .from('proctors')
+          .select('id, name, email, department, role, active')
+          .eq('sync_key_hash', digest)
+          .eq('active', true)
+          .maybeSingle();
+
+        if (!error && proctor) {
+          return {
+            id: proctor.id,
+            name: proctor.name,
+            email: proctor.email,
+            department: proctor.department,
+            role: proctor.role || 'PROCTOR'
+          };
+        }
+      } catch (err) {
+        console.warn('[Supabase authenticateBySyncKey fallback]:', err.message);
+      }
+    } else {
+      const store = this.getLocalData();
+      const proctor = Object.values(store.proctors || {}).find(
+        p => p.active !== false && p.sync_key_hash === digest
+      );
+      if (proctor) {
+        return {
+          id: proctor.id,
+          name: proctor.name,
+          email: proctor.email,
+          department: proctor.department,
+          role: proctor.role || 'PROCTOR'
+        };
+      }
+    }
+
+    // Legacy single-key fallback
+    const fallbackKeys = [process.env.PROCTOR_SECRET_KEY, 'demo-proctor-secret-key-bitm'].filter(Boolean);
+    if (fallbackKeys.includes(cleanKey)) {
+      return {
+        id: 'proctor-bitm-cse-01',
+        name: 'CSE Proctor 01',
+        email: 'proctor01@bitm.edu.in',
+        department: 'Computer Science & Engineering',
+        role: 'PROCTOR'
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Create a new proctor account with hashed passkey and unique personal sync key.
+   * Returns { proctor, syncKey }.
+   */
+  async createProctor({ name, email, department = 'Computer Science & Engineering', passkey }) {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPasskey = String(passkey || '');
+
+    if (!cleanName || !cleanEmail || !cleanPasskey) {
+      const err = new Error('Name, email, and password are required.');
+      err.code = 'INVALID_INPUT';
+      throw err;
+    }
+
+    const slug = cleanEmail.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 12) || 'proctor';
+    const shortId = crypto.randomBytes(2).toString('hex');
+    const id = `prof-${slug}-${shortId}`;
+    const syncKey = `sync_${slug}_${crypto.randomBytes(12).toString('hex')}`;
+    const passkeyHash = hashPasskey(cleanPasskey);
+    const syncKeyHash = hashSyncKey(syncKey);
+
+    if (this.useSupabase) {
+      const { data: existing } = await this.supabase
+        .from('proctors')
+        .select('id')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (existing) {
+        const err = new Error('An account with this email already exists. Please sign in instead.');
+        err.code = 'DUPLICATE_EMAIL';
+        throw err;
+      }
+
+      const { data: inserted, error } = await this.supabase
+        .from('proctors')
+        .insert({
+          id,
+          name: cleanName,
+          email: cleanEmail,
+          department,
+          role: 'PROCTOR',
+          passkey_hash: passkeyHash,
+          sync_key_hash: syncKeyHash,
+          active: true
+        })
+        .select('id, name, email, department, role')
+        .single();
+
+      if (error) {
+        if (error.code === '23505') {
+          const dupErr = new Error('An account with this email already exists. Please sign in instead.');
+          dupErr.code = 'DUPLICATE_EMAIL';
+          throw dupErr;
+        }
+        throw new Error(`Failed to create proctor account: ${error.message}`);
+      }
+
+      return { proctor: inserted, syncKey };
+    }
+
+    // Local store
+    const store = this.getLocalData();
+    store.proctors = store.proctors || getDefaultLocalProctors();
+    const exists = Object.values(store.proctors).find(
+      p => (p.email || '').toLowerCase() === cleanEmail
+    );
+    if (exists) {
+      const err = new Error('An account with this email already exists. Please sign in instead.');
+      err.code = 'DUPLICATE_EMAIL';
+      throw err;
+    }
+
+    const record = {
+      id,
+      name: cleanName,
+      email: cleanEmail,
+      department,
+      role: 'PROCTOR',
+      passkey_hash: passkeyHash,
+      sync_key_hash: syncKeyHash,
+      active: true,
+      created_at: new Date().toISOString()
+    };
+    store.proctors[id] = record;
+    this.saveLocalData(store);
+
+    return {
+      proctor: {
+        id: record.id,
+        name: record.name,
+        email: record.email,
+        department: record.department,
+        role: record.role
+      },
+      syncKey
+    };
+  }
+
+  /**
+   * Rotate a proctor's personal extension sync key (invalidates the old key immediately).
+   */
+  async regenerateSyncKey(proctorId) {
+    const cleanId = String(proctorId || '').trim();
+    if (!cleanId) throw new Error('Missing proctor ID');
+
+    const slug = cleanId.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 14) || 'proctor';
+    const syncKey = `sync_${slug}_${crypto.randomBytes(12).toString('hex')}`;
+    const syncKeyHash = hashSyncKey(syncKey);
+
+    if (this.useSupabase) {
+      const { data, error } = await this.supabase
+        .from('proctors')
+        .update({ sync_key_hash: syncKeyHash })
+        .eq('id', cleanId)
+        .eq('active', true)
+        .select('id, name')
+        .maybeSingle();
+
+      if (error || !data) {
+        throw new Error('Could not rotate sync key for this account.');
+      }
+      return { proctorId: data.id, name: data.name, syncKey };
+    }
+
+    const store = this.getLocalData();
+    const proctor = store.proctors?.[cleanId];
+    if (!proctor || proctor.active === false) {
+      throw new Error('Proctor account not found.');
+    }
+    proctor.sync_key_hash = syncKeyHash;
+    this.saveLocalData(store);
+    return { proctorId: proctor.id, name: proctor.name, syncKey };
+  }
+
+  /**
+   * Fetch students summary scoped strictly to the authenticated proctor
    */
   async getProctorRoster(proctorId) {
+    const cleanProctorId = proctorId ? String(proctorId).trim() : '';
+    if (!cleanProctorId) return [];
+
     if (this.useSupabase) {
       try {
         const { data: students } = await this.supabase
           .from('students')
           .select(`
-            id, usn, name, semester, department, updated_at,
+            id, usn, name, semester, department, proctor_id, updated_at,
             attendance ( 
               attendance_percentage,
               subjects ( course_code )
             )
-          `);
+          `)
+          .eq('proctor_id', cleanProctorId);
 
         if (students) {
           return students.map(s => {
@@ -403,6 +731,7 @@ class DataRepository {
               name: s.name,
               semester: s.semester,
               department: s.department,
+              proctor_id: s.proctor_id,
               total_subjects: atts.length,
               shortage_count: shortageSubjects.length,
               shortage_subjects: shortageSubjects,
@@ -418,49 +747,61 @@ class DataRepository {
     }
 
     const store = this.getLocalData();
-    return Object.values(store.students).map(s => {
-      const studentAtts = Object.values(store.attendance).filter(a => a.usn === s.usn);
-      const shortageSubjects = studentAtts
-        .filter(a => parseFloat(a.attendance_percentage) < 85)
-        .map(a => ({
-          course_code: a.course_code,
-          percentage: parseFloat(a.attendance_percentage)
-        }));
-      const allSafe = studentAtts.length > 0 && shortageSubjects.length === 0;
-      const status = studentAtts.length === 0 ? 'NO_DATA' : (allSafe ? 'SAFE' : 'SHORTAGE');
+    return Object.values(store.students)
+      .filter(s => s.proctor_id === cleanProctorId)
+      .map(s => {
+        const studentAtts = Object.values(store.attendance).filter(a => a.usn === s.usn);
+        const shortageSubjects = studentAtts
+          .filter(a => parseFloat(a.attendance_percentage) < 85)
+          .map(a => ({
+            course_code: a.course_code,
+            percentage: parseFloat(a.attendance_percentage)
+          }));
+        const allSafe = studentAtts.length > 0 && shortageSubjects.length === 0;
+        const status = studentAtts.length === 0 ? 'NO_DATA' : (allSafe ? 'SAFE' : 'SHORTAGE');
 
-      return {
-        usn: s.usn,
-        name: s.name,
-        semester: s.semester,
-        department: s.department,
-        total_subjects: studentAtts.length,
-        shortage_count: shortageSubjects.length,
-        shortage_subjects: shortageSubjects,
-        all_courses_safe: allSafe,
-        status,
-        last_updated: s.updated_at
-      };
-    });
+        return {
+          usn: s.usn,
+          name: s.name,
+          semester: s.semester,
+          department: s.department,
+          proctor_id: s.proctor_id,
+          total_subjects: studentAtts.length,
+          shortage_count: shortageSubjects.length,
+          shortage_subjects: shortageSubjects,
+          all_courses_safe: allSafe,
+          status,
+          last_updated: s.updated_at
+        };
+      });
   }
 
   /**
-   * Fetch import history
+   * Fetch import history scoped strictly to the authenticated proctor
    */
-  async getImportsHistory() {
+  async getImportsHistory(proctorId) {
+    const cleanProctorId = proctorId ? String(proctorId).trim() : '';
+
     if (this.useSupabase) {
       try {
-        const { data } = await this.supabase
+        let query = this.supabase
           .from('imports')
           .select('*')
           .order('imported_at', { ascending: false })
           .limit(20);
+        if (cleanProctorId) {
+          query = query.eq('proctor_id', cleanProctorId);
+        }
+        const { data } = await query;
         if (data) return data;
       } catch (e) {}
     }
 
     const store = this.getLocalData();
-    return store.imports || [];
+    const allImports = store.imports || [];
+    return cleanProctorId
+      ? allImports.filter(imp => imp.proctor_id === cleanProctorId)
+      : allImports;
   }
 }
 
@@ -470,4 +811,7 @@ function getAttendanceStatus(pct) {
   return 'CRITICAL';                  // Red
 }
 
-module.exports = new DataRepository();
+const repoInstance = new DataRepository();
+repoInstance.hashPasskey = hashPasskey;
+repoInstance.hashSyncKey = hashSyncKey;
+module.exports = repoInstance;

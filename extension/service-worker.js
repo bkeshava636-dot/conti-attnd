@@ -14,6 +14,8 @@ chrome.runtime.onInstalled.addListener(async () => {
     backendUrl: 'https://conti-attnd.vercel.app',
     proctorToken: 'demo-proctor-secret-key-bitm',
     pageAutoSyncEnabled: true,
+    rememberedAttendanceUrl: '',
+    backgroundTabFallbackEnabled: false,
     autoSyncEnabled: false,
     autoSyncInterval: 30, // minutes
     lastAutoSyncTimestamp: null,
@@ -103,6 +105,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
     return true; // Keep channel open for async response
   }
+
+  if (message.action === 'REQUEST_BACKGROUND_TAB_SYNC') {
+    handleBackgroundTabSync(message.targetUrl)
+      .then(sendResponse)
+      .catch(err => {
+        console.error('[Background Tab Sync] Error:', err);
+        sendResponse({ success: false, error: err.message || 'Background tab sync failed' });
+      });
+    return true;
+  }
+
+  if (message.action === 'AUTO_CONNECT_PROCTOR') {
+    handleAutoConnectProctor(message.backendUrl, message.syncKey)
+      .then(sendResponse)
+      .catch(err => {
+        console.error('[Auto-Connect] Error:', err);
+        sendResponse({ success: false, error: err.message || 'Auto-connect failed' });
+      });
+    return true;
+  }
 });
 
 /**
@@ -123,7 +145,6 @@ async function handleAutoDetectedSync(report, tab) {
   const proctorToken = config.proctorToken || 'demo-proctor-secret-key-bitm';
 
   const payload = {
-    proctorId: 'proctor-bitm-cse-01',
     semester: validStudents[0]?.semester || 'SEM03',
     sourceUrl: tab?.url || report.url || 'https://bitm.contineo.in',
     extractedAt: new Date().toISOString(),
@@ -267,7 +288,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       if (validStudents.length === 0) continue;
 
       const payload = {
-        proctorId: 'proctor-bitm-cse-01',
+        proctorId: undefined,
         semester: validStudents[0]?.semester || 'SEM03',
         sourceUrl: targetTab.url,
         extractedAt: new Date().toISOString(),
@@ -409,6 +430,91 @@ function compareVersions(a, b) {
     if (na < nb) return -1;
   }
   return 0;
+}
+
+async function handleAutoConnectProctor(backendUrl, syncKey) {
+  const cleanUrl = String(backendUrl || 'https://conti-attnd.vercel.app').replace(/\/$/, '');
+  const cleanKey = String(syncKey || '').trim();
+  if (!cleanKey) {
+    return { success: false, error: 'Missing sync key' };
+  }
+
+  const res = await fetch(`${cleanUrl}/api/proctor/me`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${cleanKey}` }
+  });
+
+  if (!res.ok) {
+    return { success: false, error: `Sync key verification failed (HTTP ${res.status})` };
+  }
+
+  const profile = await res.json();
+  await chrome.storage.local.set({
+    backendUrl: cleanUrl,
+    proctorToken: cleanKey,
+    connectedProctorId: profile.proctorId || '',
+    connectedProctorName: profile.name || profile.proctorId || '',
+    lastPortalFetchTimestamp: 0
+  });
+
+  await chrome.action.setBadgeText({ text: 'OK' });
+  await chrome.action.setBadgeBackgroundColor({ color: '#2D6A4F' });
+  setTimeout(async () => {
+    await chrome.action.setBadgeText({ text: '' });
+  }, 3000);
+
+  return {
+    success: true,
+    proctorId: profile.proctorId,
+    name: profile.name
+  };
+}
+
+async function handleBackgroundTabSync(targetUrl) {
+  if (!targetUrl || !targetUrl.includes('contineo.in')) {
+    return { success: false, error: 'Invalid Counselling URL' };
+  }
+
+  let tempTab = null;
+  try {
+    tempTab = await chrome.tabs.create({ url: targetUrl, active: false });
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        chrome.tabs.onUpdated.removeListener(listener);
+        reject(new Error('Background tab load timed out'));
+      }, 15000);
+
+      const listener = (tabId, changeInfo) => {
+        if (tabId === tempTab.id && changeInfo.status === 'complete') {
+          clearTimeout(timeout);
+          chrome.tabs.onUpdated.removeListener(listener);
+          resolve();
+        }
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+    });
+
+    await new Promise(r => setTimeout(r, 1200));
+
+    let response = await sendMessageToTab(tempTab.id, { action: 'EXTRACT_ATTENDANCE' });
+    if (!response) {
+      await chrome.scripting.executeScript({ target: { tabId: tempTab.id, allFrames: true }, files: ['content.js'] });
+      await new Promise(r => setTimeout(r, 250));
+      response = await sendMessageToTab(tempTab.id, { action: 'EXTRACT_ATTENDANCE' });
+    }
+
+    if (!response || !response.report || !response.report.students?.length) {
+      return { success: false, error: 'No attendance tables found in Counselling tab' };
+    }
+
+    return await handleAutoDetectedSync(response.report, tempTab);
+  } finally {
+    if (tempTab && tempTab.id) {
+      try {
+        await chrome.tabs.remove(tempTab.id);
+      } catch (e) {}
+    }
+  }
 }
 
 async function checkGitHubForUpdate() {

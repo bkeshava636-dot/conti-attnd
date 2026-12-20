@@ -70,6 +70,14 @@ export default function App() {
 
   // Proctor Auth State
   const [proctorToken, setProctorToken] = useState(() => sessionStorage.getItem('proctor_session_token') || null);
+  const [proctorProfile, setProctorProfile] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('proctor_profile');
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      return null;
+    }
+  });
   const [showProctorLoginModal, setShowProctorLoginModal] = useState(false);
 
   useEffect(() => {
@@ -147,17 +155,23 @@ export default function App() {
     }
   };
 
-  const handleProctorLoginSuccess = (token) => {
+  const handleProctorLoginSuccess = (token, profile) => {
     sessionStorage.setItem('proctor_session_token', token);
+    if (profile) {
+      sessionStorage.setItem('proctor_profile', JSON.stringify(profile));
+      setProctorProfile(profile);
+    }
     setProctorToken(token);
     setShowProctorLoginModal(false);
     setCurrentView('proctor');
-    showNotification('Faculty authentication verified');
+    showNotification(`Signed in as ${profile?.name || 'Faculty'}`);
   };
 
   const handleProctorLogout = () => {
     sessionStorage.removeItem('proctor_session_token');
+    sessionStorage.removeItem('proctor_profile');
     setProctorToken(null);
+    setProctorProfile(null);
     setCurrentView('student');
     showNotification('Exited faculty administration mode', 'info');
   };
@@ -227,6 +241,7 @@ export default function App() {
           <ProctorDashboard
             onSelectStudent={handleSelectStudentFromProctor}
             proctorToken={proctorToken}
+            proctorProfile={proctorProfile}
             onRequireAuth={() => setShowProctorLoginModal(true)}
             onNotify={showNotification}
             darkMode={darkMode}

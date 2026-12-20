@@ -9,16 +9,24 @@ import {
   ExternalLink,
   Eye,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  PlugZap,
+  Copy,
+  Check,
+  X
 } from 'lucide-react';
 
-export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequireAuth, onNotify }) {
+export default function ProctorDashboard({ onSelectStudent, proctorToken, proctorProfile, onRequireAuth, onNotify }) {
   const [roster, setRoster] = useState([]);
   const [imports, setImports] = useState([]);
+  const [proctorMeta, setProctorMeta] = useState(proctorProfile || null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [activeTab, setActiveTab] = useState('roster');
+  const [connectingExt, setConnectingExt] = useState(false);
+  const [newSyncKey, setNewSyncKey] = useState(null);
+  const [copiedSyncKey, setCopiedSyncKey] = useState(false);
 
   useEffect(() => {
     loadProctorData();
@@ -48,6 +56,12 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
       ]);
 
       if (rosterRes.roster) setRoster(rosterRes.roster);
+      if (rosterRes.proctorId) {
+        setProctorMeta({
+          proctorId: rosterRes.proctorId,
+          name: rosterRes.proctorName || proctorProfile?.name || rosterRes.proctorId
+        });
+      }
       if (importsRes.imports) setImports(importsRes.imports);
     } catch (err) {
       console.error('Failed to load proctor data:', err);
@@ -92,17 +106,61 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
     onNotify?.('Exported course attendance roster to CSV');
   };
 
+  const handleConnectExtension = async () => {
+    setConnectingExt(true);
+    try {
+      const res = await fetch('/api/proctor/regenerate-sync-key', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${proctorToken}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.syncKey) {
+        throw new Error(data.error || 'Could not connect extension.');
+      }
+
+      window.postMessage(
+        {
+          type: 'CONTINEO_EXTENSION_AUTOCONNECT',
+          backendUrl: window.location.origin,
+          syncKey: data.syncKey,
+          proctorId: data.proctorId,
+          proctorName: data.name
+        },
+        window.location.origin
+      );
+
+      setNewSyncKey(data.syncKey);
+      onNotify?.('Extension connect signal sent! Sync key rotated.');
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    } finally {
+      setConnectingExt(false);
+    }
+  };
+
+  const handleCopySyncKey = () => {
+    if (!newSyncKey) return;
+    navigator.clipboard.writeText(newSyncKey);
+    setCopiedSyncKey(true);
+    onNotify?.('Personal sync key copied');
+    setTimeout(() => setCopiedSyncKey(false), 2000);
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-5 pb-10">
       {/* Proctor Pass Header */}
       <section className="rounded-3xl bg-pass text-pass-text border border-white/10 p-5 sm:p-7 shadow-pass flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="font-mono text-[11px] text-white/75 uppercase tracking-wider">
-              Faculty counselling roster
+              {proctorMeta?.name || 'Faculty counselling roster'}
             </span>
-            <span className="text-white/40">•</span>
-            <span className="font-mono text-[11px] text-white/75">2026-27</span>
+            {proctorMeta?.proctorId && (
+              <>
+                <span className="text-white/40">•</span>
+                <span className="font-mono text-[11px] text-white/75">{proctorMeta.proctorId}</span>
+              </>
+            )}
           </div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white">
             Proctor Administration Ledger
@@ -112,7 +170,17 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handleConnectExtension}
+            disabled={connectingExt}
+            className="flex items-center gap-1.5 h-9 px-3.5 bg-white/10 hover:bg-white/20 disabled:opacity-60 text-white text-xs font-medium rounded-full border border-white/15 transition-colors"
+          >
+            <PlugZap className="size-3.5" aria-hidden="true" />
+            <span>{connectingExt ? 'Connecting...' : 'Connect Extension'}</span>
+          </button>
+
           <button
             type="button"
             onClick={exportCSV}
@@ -133,6 +201,37 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, onRequ
           </a>
         </div>
       </section>
+
+      {/* Fallback Sync Key Banner after Connect Extension */}
+      {newSyncKey && (
+        <div className="rounded-2xl bg-paper border border-sage/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-sage">Extension Auto-Connect Sent</p>
+            <p className="text-[11px] text-ink-soft mt-0.5">
+              If your extension wasn’t open yet, paste this personal sync key in Settings:
+            </p>
+            <p className="font-mono text-xs text-ink break-all mt-1 select-all">{newSyncKey}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopySyncKey}
+              className="h-8 px-3 rounded-full bg-sage-soft text-sage text-xs font-semibold inline-flex items-center gap-1"
+            >
+              {copiedSyncKey ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              <span>{copiedSyncKey ? 'Copied' : 'Copy Key'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setNewSyncKey(null)}
+              className="size-8 rounded-full bg-stone text-ink-soft hover:text-ink flex items-center justify-center"
+              aria-label="Dismiss sync key banner"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Cohort Stats */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Cohort statistics">

@@ -46,7 +46,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const settingsModal = document.getElementById('settings-modal');
   const inputBackendUrl = document.getElementById('input-backend-url');
   const inputProctorToken = document.getElementById('input-proctor-token');
+  const inputAttendanceUrl = document.getElementById('input-attendance-url');
   const btnSaveSettings = document.getElementById('btn-save-settings');
+  const btnDisconnectProctor = document.getElementById('btn-disconnect-proctor');
   const linkOpenTestFixture = document.getElementById('link-open-test-fixture');
 
   // Theme Toggle Elements
@@ -96,6 +98,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const stored = await chrome.storage.local.get([
     'backendUrl', 
     'proctorToken', 
+    'connectedProctorName',
+    'connectedProctorId',
+    'rememberedAttendanceUrl',
     'lastReport',
     'theme',
     'pageAutoSyncEnabled',
@@ -116,6 +121,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   inputBackendUrl.value = config.backendUrl;
   inputProctorToken.value = config.proctorToken;
+  if (inputAttendanceUrl && stored.rememberedAttendanceUrl) {
+    inputAttendanceUrl.value = stored.rememberedAttendanceUrl;
+  }
+  if (stored.connectedProctorName && detectionDetail) {
+    detectionDetail.textContent = `Connected: ${stored.connectedProctorName}`;
+  }
 
   // Initialize Theme (Pocket Pass light-first default)
   currentTheme = stored.theme || 'light';
@@ -204,10 +215,44 @@ document.addEventListener('DOMContentLoaded', async () => {
   btnSaveSettings.addEventListener('click', async () => {
     config.backendUrl = inputBackendUrl.value.trim().replace(/\/$/, '');
     config.proctorToken = inputProctorToken.value.trim();
-    await chrome.storage.local.set(config);
+    const attendanceUrl = inputAttendanceUrl ? inputAttendanceUrl.value.trim() : '';
+    let connectedName = '';
+    let connectedId = '';
+    try {
+      const meRes = await fetch(`${config.backendUrl}/api/proctor/me`, {
+        headers: { Authorization: `Bearer ${config.proctorToken}` }
+      });
+      if (meRes.ok) {
+        const me = await meRes.json();
+        connectedName = me.name || '';
+        connectedId = me.proctorId || '';
+      }
+    } catch (e) {}
+    await chrome.storage.local.set({
+      ...config,
+      connectedProctorName: connectedName,
+      connectedProctorId: connectedId,
+      rememberedAttendanceUrl: attendanceUrl,
+      lastPortalFetchTimestamp: 0
+    });
     settingsModal.classList.add('hidden');
     await checkBackendStatus();
   });
+
+  if (btnDisconnectProctor) {
+    btnDisconnectProctor.addEventListener('click', async () => {
+      config.proctorToken = '';
+      inputProctorToken.value = '';
+      await chrome.storage.local.remove([
+        'proctorToken',
+        'connectedProctorName',
+        'connectedProctorId',
+        'lastPortalFetchTimestamp'
+      ]);
+      settingsModal.classList.add('hidden');
+      if (detectionDetail) detectionDetail.textContent = 'Disconnected. Sign in on web portal to reconnect.';
+    });
+  }
 
   if (linkOpenTestFixture) {
     linkOpenTestFixture.addEventListener('click', async (e) => {
@@ -564,9 +609,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       updateProgress(65, `Publishing ${validStudents.length} validated records (${totalSubjects} subjects) to backend...`);
 
-      // Step 3: Push to Backend API
+      // Step 3: Push to Backend API (backend derives proctorId from personal sync key)
       payload = {
-        proctorId: 'proctor-bitm-cse-01',
         semester: validStudents[0]?.semester || 'SEM03',
         sourceUrl: activeTab.url,
         extractedAt: new Date().toISOString(),
