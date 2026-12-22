@@ -436,10 +436,6 @@ export default function ProctorLoginModal({ onClose, onSuccess }) {
           )}
         </section>
       </div>
-
-      <footer className="py-3 text-center text-[11px] text-ink-soft">
-        Contineo SIMS simulator • API health
-      </footer>
     </div>
   );
 }

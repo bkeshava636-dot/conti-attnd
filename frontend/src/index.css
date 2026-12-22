@@ -4,18 +4,18 @@
 
 @layer base {
   :root {
-    --color-stone: 246 243 236;       /* #F6F3EC */
-    --color-paper: 255 255 255;       /* #FFFFFF */
-    --color-sand: 237 232 221;        /* #EDE8DD */
-    --color-hairline: 223 217 204;    /* #DFD9CC */
-    --color-ink: 24 34 29;            /* #18221D */
-    --color-ink-soft: 91 100 94;      /* #5B645E */
+    --color-stone: 244 241 234;       /* #F4F1EA refined warm ivory canvas */
+    --color-paper: 255 255 255;       /* #FFFFFF crisp card surface */
+    --color-sand: 235 230 220;        /* #EBE6DC subtle hover / inner pill */
+    --color-hairline: 227 221 209;    /* #E3DDD1 soft clean border */
+    --color-ink: 24 34 29;            /* #18221D deep forest ink */
+    --color-ink-soft: 83 94 87;       /* #535E57 sharper muted text */
     --color-pass: 24 34 29;           /* #18221D */
     --color-pass-text: 255 255 255;   /* #FFFFFF */
-    --color-sage: 45 106 79;          /* #2D6A4F */
-    --color-sage-soft: 230 242 236;   /* #E6F2EC */
-    --color-ochre: 138 83 0;          /* #8A5300 */
-    --color-ochre-soft: 253 243 223;  /* #FDF3DF */
+    --color-sage: 37 97 71;           /* #256147 deeper crisp sage */
+    --color-sage-soft: 226 241 233;   /* #E2F1E9 fresh sage tint */
+    --color-ochre: 138 78 0;          /* #8A4E00 sharp warm amber */
+    --color-ochre-soft: 254 243 219;  /* #FEF3DB clean warm tint */
     color-scheme: light;
   }
 
@@ -67,6 +67,21 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Light Mode Depth & Hero Pass Polish */
+  html:not(.dark) .bg-pass {
+    background-image: linear-gradient(145deg, #21372C 0%, #15231C 100%);
+    border-color: rgba(24, 34, 29, 0.25);
+    box-shadow: 0 18px 40px rgba(24, 34, 29, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  html:not(.dark) .shadow-pill {
+    box-shadow: 0 8px 24px rgba(24, 34, 29, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+
+  html:not(.dark) .shadow-card {
+    box-shadow: 0 10px 28px rgba(24, 34, 29, 0.06);
   }
 
   /* Enhanced Dark Mode Depth & Surface Separation */

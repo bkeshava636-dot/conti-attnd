@@ -185,12 +185,6 @@ export default function LoginModal({ onLogin, error, onClose, onOpenProctorLogin
         </div>
         </div>
       </div>
-
-      {!onClose && (
-        <footer className="max-w-5xl w-full mx-auto text-center text-[11px] text-ink-soft py-1">
-          Contineo Attendance Tracker • Ballari Institute of Technology &amp; Management
-        </footer>
-      )}
     </div>
   );
 }

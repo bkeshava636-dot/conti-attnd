@@ -7,9 +7,22 @@ import {
   X,
   Download,
   LogOut,
-  CheckCircle2
+  Clock
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+
+function formatSyncTimestamp(isoString) {
+  if (!isoString) return 'Contineo live record';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return 'Contineo live record';
+  const now = new Date();
+  const isToday = date.toDateString() === now.toDateString();
+  const datePart = isToday
+    ? 'Today'
+    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const timePart = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return `Synced ${datePart} • ${timePart}`;
+}
 
 export default function StudentDashboard({
   data,
@@ -17,6 +30,7 @@ export default function StudentDashboard({
   onLogout,
   onLookupUSN,
   installPrompt,
+  isAppInstalled = false,
   onInstallApp
 }) {
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'SHORTAGE' | 'SAFE'
@@ -24,9 +38,7 @@ export default function StudentDashboard({
   const [quickUsn, setQuickUsn] = useState(data?.student?.usn || '');
   const [copiedUSN, setCopiedUSN] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
-  const [installed, setInstalled] = useState(false);
   const installBtnRef = useRef(null);
-  const installedBadgeRef = useRef(null);
   const installDialogRef = useRef(null);
   const installCloseBtnRef = useRef(null);
 
@@ -65,8 +77,6 @@ export default function StudentDashboard({
       requestAnimationFrame(() => {
         if (installBtnRef.current) {
           installBtnRef.current.focus();
-        } else if (installedBadgeRef.current) {
-          installedBadgeRef.current.focus();
         } else if (prevFocused && typeof prevFocused.focus === 'function') {
           prevFocused.focus();
         }
@@ -90,16 +100,9 @@ export default function StudentDashboard({
     [subjects]
   );
   const shortageCount = shortageSubjects.length;
+  const safeCount = safeSubjects.length;
   const allCoursesSafe = subjects.length > 0 && shortageCount === 0;
-
-  const overallPct = useMemo(() => {
-    if (data?.overall_percentage !== undefined && data?.overall_percentage !== null) {
-      return Number(data.overall_percentage);
-    }
-    if (!subjects.length) return 0;
-    const sum = subjects.reduce((acc, s) => acc + (Number(s.attendance_percentage) || 0), 0);
-    return Math.round((sum / subjects.length) * 10) / 10;
-  }, [data?.overall_percentage, subjects]);
+  const safeSharePct = subjects.length > 0 ? Math.round((safeCount / subjects.length) * 100) : 0;
 
   const processedSubjects = useMemo(() => {
     if (!subjects.length) return [];
@@ -146,15 +149,10 @@ export default function StudentDashboard({
 
   const handleConfirmInstall = async () => {
     if (installPrompt && onInstallApp) {
-      const accepted = await onInstallApp();
-      if (accepted) {
-        setInstalled(true);
-      }
+      await onInstallApp();
     }
     setShowInstallModal(false);
   };
-
-  const clampedBarWidth = Math.max(0, Math.min(100, overallPct));
 
   return (
     <div className="max-w-md md:max-w-5xl mx-auto flex flex-col gap-4 pb-8">
@@ -200,19 +198,23 @@ export default function StudentDashboard({
         <div className="flex items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs sm:text-sm text-white/75 truncate">{student.name}</p>
-            <h1 className="font-serif font-bold text-5xl sm:text-6xl tracking-tight text-white font-tabular mt-0.5 leading-none">
-              {overallPct.toFixed(1)}%
+            <h1 className="font-serif font-bold text-3xl sm:text-4xl tracking-tight text-white mt-1 leading-tight">
+              {subjects.length === 0
+                ? 'No Courses Yet'
+                : allCoursesSafe
+                  ? 'All Courses Safe'
+                  : `${shortageCount} ${shortageCount === 1 ? 'Course' : 'Courses'} Below 85%`}
             </h1>
           </div>
 
           <div className="text-right shrink-0">
-            <p className="text-[11px] text-white/75">Shortage courses (&lt;85%)</p>
+            <p className="text-[11px] text-white/75">Safe courses (85%+)</p>
             <p
-              className={`text-sm sm:text-base font-semibold font-tabular ${
-                shortageCount > 0 ? 'text-[#FDF3DF]' : 'text-[#E6F2EC]'
+              className={`text-sm sm:text-base font-semibold font-mono font-tabular ${
+                allCoursesSafe ? 'text-[#E6F2EC]' : 'text-[#FDF3DF]'
               }`}
             >
-              {shortageCount} {shortageCount === 1 ? 'course' : 'courses'}
+              {safeCount} / {subjects.length}
             </p>
             {onLogout && (
               <button
@@ -227,25 +229,35 @@ export default function StudentDashboard({
           </div>
         </div>
 
-        {/* Built-in 85% Threshold Ruler */}
-        <div className="pt-3 border-t border-white/15 flex flex-col gap-1.5">
-          <div className="relative h-2 rounded-full bg-white/20">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                allCoursesSafe ? 'bg-[#E6F2EC]' : 'bg-[#FDF3DF]'
-              }`}
-              style={{ width: `${clampedBarWidth}%` }}
-            />
-            <div
-              className="absolute top-[-3px] bottom-[-3px] w-0.5 bg-white"
-              style={{ left: '85%' }}
-              aria-hidden="true"
-            />
+        {/* Per-Subject Safe vs Shortage Bar + Sync Date & Time */}
+        <div className="pt-3 border-t border-white/15 flex flex-col gap-2">
+          <div className="h-2 rounded-full bg-white/15 overflow-hidden flex">
+            {subjects.length > 0 && (
+              <>
+                <div
+                  className="h-full bg-[#74C69D] transition-all duration-300"
+                  style={{ width: `${safeSharePct}%` }}
+                />
+                {shortageCount > 0 && (
+                  <div
+                    className="h-full bg-[#FBBF68] transition-all duration-300"
+                    style={{ width: `${100 - safeSharePct}%` }}
+                  />
+                )}
+              </>
+            )}
           </div>
-          <div className="flex items-center justify-between text-[10px] text-white/75 font-mono">
-            <span>0%</span>
-            <span>85% exam line</span>
-            <span>100%</span>
+          <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px] text-white/75 font-mono">
+            <span>
+              {safeCount} safe • {shortageCount} shortage (&lt;85%)
+            </span>
+            <span
+              className="inline-flex items-center gap-1 text-white/80"
+              title={student.updated_at ? new Date(student.updated_at).toLocaleString() : undefined}
+            >
+              <Clock className="size-3 shrink-0" aria-hidden="true" />
+              {formatSyncTimestamp(student.updated_at)}
+            </span>
           </div>
         </div>
       </section>
@@ -390,29 +402,20 @@ export default function StudentDashboard({
         )}
       </section>
 
-      {/* Install App Card */}
-      <section className="rounded-2xl bg-paper border border-hairline p-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="size-10 rounded-xl bg-ink text-paper flex items-center justify-center shrink-0">
-            <Smartphone className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-ink">Install Contineo App</p>
-            <p className="text-[11px] text-ink-soft truncate">
-              Add to home screen for 1-tap access
-            </p>
+      {/* Install App Card (hidden once installed) */}
+      {!isAppInstalled && (
+        <section className="rounded-2xl bg-paper border border-hairline p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="size-10 rounded-xl bg-ink text-paper flex items-center justify-center shrink-0">
+              <Smartphone className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink">Install Contineo App</p>
+              <p className="text-[11px] text-ink-soft truncate">
+                Add to home screen for 1-tap access
+              </p>
+            </div>
           </div>
-        </div>
-        {installed ? (
-          <span
-            ref={installedBadgeRef}
-            tabIndex={-1}
-            className="h-8 px-3.5 rounded-full bg-sage-soft text-sage text-xs font-semibold inline-flex items-center gap-1 shrink-0"
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            <span>Installed</span>
-          </span>
-        ) : (
           <button
             ref={installBtnRef}
             type="button"
@@ -421,22 +424,11 @@ export default function StudentDashboard({
           >
             Install
           </button>
-        )}
-      </section>
-
-      {/* Sync Timestamp */}
-      <p className="text-center text-[11px] text-ink-soft pt-1 font-mono">
-        {student.updated_at
-          ? `Synced ${new Date(student.updated_at).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric'
-            })}`
-          : 'Contineo SIMS live record'}
-      </p>
+        </section>
+      )}
 
       {/* Add to Home Screen Sheet */}
-      {showInstallModal && (
+      {!isAppInstalled && showInstallModal && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4"
           role="dialog"

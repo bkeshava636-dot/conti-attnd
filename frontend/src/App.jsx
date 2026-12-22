@@ -19,17 +19,47 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState(null);
   const [toastType, setToastType] = useState('success');
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true;
+    const savedInstalled = localStorage.getItem('pwa_installed') === 'true';
+    return Boolean(isStandalone || savedInstalled);
+  });
 
-  // Listen for PWA BeforeInstallPrompt
+  // Listen for PWA install events & standalone display mode
   useEffect(() => {
-    const handleBeforeInstall = (e) => {
-      e.preventDefault();
-      setDeferredInstallPrompt(e);
+    const media = window.matchMedia?.('(display-mode: standalone)');
+    const markInstalled = () => {
+      setIsAppInstalled(true);
+      setDeferredInstallPrompt(null);
+      localStorage.setItem('pwa_installed', 'true');
     };
 
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      if (!isAppInstalled) {
+        setDeferredInstallPrompt(e);
+      }
+    };
+
+    const handleDisplayModeChange = (e) => {
+      if (e.matches) markInstalled();
+    };
+
+    if (media?.matches || window.navigator?.standalone === true) {
+      markInstalled();
+    }
+
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-  }, []);
+    window.addEventListener('appinstalled', markInstalled);
+    media?.addEventListener?.('change', handleDisplayModeChange);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', markInstalled);
+      media?.removeEventListener?.('change', handleDisplayModeChange);
+    };
+  }, [isAppInstalled]);
 
   const handleInstallApp = async () => {
     if (!deferredInstallPrompt) return false;
@@ -37,6 +67,8 @@ export default function App() {
     const { outcome } = await deferredInstallPrompt.userChoice;
     const accepted = outcome === 'accepted';
     if (accepted) {
+      setIsAppInstalled(true);
+      localStorage.setItem('pwa_installed', 'true');
       showNotification('BITM Contineo Tracker installed on home screen!', 'success');
     }
     setDeferredInstallPrompt(null);
@@ -51,12 +83,15 @@ export default function App() {
   });
 
   useEffect(() => {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (darkMode) {
       document.documentElement.classList.add('dark');
       localStorage.setItem('theme', 'dark');
+      if (metaTheme) metaTheme.setAttribute('content', '#090D0B');
     } else {
       document.documentElement.classList.remove('dark');
       localStorage.setItem('theme', 'light');
+      if (metaTheme) metaTheme.setAttribute('content', '#F4F1EA');
     }
   }, [darkMode]);
 
@@ -198,7 +233,7 @@ export default function App() {
         onLogoutProctor={handleProctorLogout}
         darkMode={darkMode}
         onToggleDarkMode={toggleDarkMode}
-        installPrompt={deferredInstallPrompt}
+        installPrompt={isAppInstalled ? null : deferredInstallPrompt}
         onInstallApp={handleInstallApp}
       />
 
@@ -215,7 +250,8 @@ export default function App() {
               darkMode={darkMode}
               onLogout={handleLogoutStudent}
               onLookupUSN={(usn) => fetchStudentAttendance(usn)}
-              installPrompt={deferredInstallPrompt}
+              installPrompt={isAppInstalled ? null : deferredInstallPrompt}
+              isAppInstalled={isAppInstalled}
               onInstallApp={handleInstallApp}
             />
           ) : (
@@ -274,24 +310,6 @@ export default function App() {
         type={toastType}
         onClose={() => setToastMessage(null)}
       />
-
-      {/* Footer */}
-      <footer className="border-t border-hairline bg-paper/60 py-5 px-6 text-xs text-ink-soft transition-colors">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <div>
-            Contineo Attendance Tracker • Ballari Institute of Technology &amp; Management
-          </div>
-          <div className="flex items-center gap-3">
-            <a href="/fixture" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-              Contineo SIMS simulator
-            </a>
-            <span>•</span>
-            <a href="/api/health" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-              API health
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

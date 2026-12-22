@@ -6,7 +6,6 @@ import {
   Search,
   CheckCircle2,
   AlertTriangle,
-  ExternalLink,
   Eye,
   ShieldCheck,
   AlertCircle,
@@ -184,21 +183,11 @@ export default function ProctorDashboard({ onSelectStudent, proctorToken, procto
           <button
             type="button"
             onClick={exportCSV}
-            className="flex items-center gap-2 h-9 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-full border border-white/15 transition-colors"
+            className="flex items-center gap-2 h-9 px-3.5 bg-[#E6F2EC] text-[#18221D] text-xs font-semibold rounded-full hover:opacity-95 transition-opacity"
           >
             <FileSpreadsheet className="size-3.5" aria-hidden="true" />
             <span>Export CSV</span>
           </button>
-
-          <a
-            href="/fixture"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-2 h-9 px-3.5 bg-[#E6F2EC] text-[#18221D] text-xs font-semibold rounded-full hover:opacity-95 transition-opacity"
-          >
-            <ExternalLink className="size-3.5" aria-hidden="true" />
-            <span>Simulator</span>
-          </a>
         </div>
       </section>
 
