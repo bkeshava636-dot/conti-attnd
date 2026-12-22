@@ -157,7 +157,7 @@ export default function StudentDashboard({
   return (
     <div className="max-w-md md:max-w-5xl mx-auto flex flex-col gap-4 pb-8">
       {/* Digital Student Pocket Pass Card */}
-      <section className="rounded-3xl bg-pass text-pass-text border border-white/10 p-5 sm:p-7 flex flex-col gap-5 shadow-pass">
+      <section className="rounded-3xl bg-pass text-pass-text border border-white/10 p-4 sm:p-5 flex flex-col gap-3.5 shadow-pass">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1.5 font-mono text-xs text-white/80 tracking-wider uppercase font-tabular">
             <span>{student.usn}</span>
@@ -195,32 +195,29 @@ export default function StudentDashboard({
           </div>
         </div>
 
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm text-white/75 truncate">{student.name}</p>
-            <h1 className="font-serif font-bold text-3xl sm:text-4xl tracking-tight text-white mt-1 leading-tight">
-              {subjects.length === 0
-                ? 'No Courses Yet'
-                : allCoursesSafe
-                  ? 'All Courses Safe'
-                  : `${shortageCount} ${shortageCount === 1 ? 'Course' : 'Courses'} Below 85%`}
+            <h1 className="font-serif font-bold text-xl sm:text-2xl tracking-tight text-white truncate">
+              {student.name}
             </h1>
           </div>
 
-          <div className="text-right shrink-0">
-            <p className="text-[11px] text-white/75">Safe courses (85%+)</p>
-            <p
-              className={`text-sm sm:text-base font-semibold font-mono font-tabular ${
-                allCoursesSafe ? 'text-[#E6F2EC]' : 'text-[#FDF3DF]'
-              }`}
-            >
-              {safeCount} / {subjects.length}
-            </p>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
+              <p className="text-[10px] text-white/70">Safe (85%+)</p>
+              <p
+                className={`text-sm font-semibold font-mono font-tabular leading-tight ${
+                  allCoursesSafe ? 'text-[#E6F2EC]' : 'text-[#FDF3DF]'
+                }`}
+              >
+                {safeCount} / {subjects.length}
+              </p>
+            </div>
             {onLogout && (
               <button
                 type="button"
                 onClick={onLogout}
-                className="mt-2 inline-flex items-center gap-1 text-[11px] text-white/65 hover:text-white transition-colors"
+                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-white/85 hover:text-white transition-colors"
               >
                 <LogOut className="size-3" aria-hidden="true" />
                 <span>Log out</span>
@@ -230,7 +227,7 @@ export default function StudentDashboard({
         </div>
 
         {/* Per-Subject Safe vs Shortage Bar + Sync Date & Time */}
-        <div className="pt-3 border-t border-white/15 flex flex-col gap-2">
+        <div className="pt-2.5 border-t border-white/15 flex flex-col gap-1.5">
           <div className="h-2 rounded-full bg-white/15 overflow-hidden flex">
             {subjects.length > 0 && (
               <>
