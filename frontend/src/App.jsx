@@ -8,11 +8,24 @@ import LoginModal from './components/LoginModal';
 import ProctorLoginModal from './components/ProctorLoginModal';
 import Toast from './components/Toast';
 
+function readCachedStudent(usn) {
+  if (!usn) return null;
+  try {
+    const raw = localStorage.getItem(`student_data_cache:${usn.trim().toUpperCase()}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 export default function App() {
   const [currentView, setCurrentView] = useState('student'); // 'student' | 'proctor'
   const [currentUSN, setCurrentUSN] = useState(() => localStorage.getItem('student_usn') || '');
-  const [studentData, setStudentData] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('student_usn')));
+  const [studentData, setStudentData] = useState(() => readCachedStudent(localStorage.getItem('student_usn') || ''));
+  const [loading, setLoading] = useState(() => {
+    const savedUsn = localStorage.getItem('student_usn');
+    return Boolean(savedUsn && !readCachedStudent(savedUsn));
+  });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loginError, setLoginError] = useState(null);
   const [showStudentLoginModal, setShowStudentLoginModal] = useState(() => !localStorage.getItem('student_usn'));
@@ -21,45 +34,47 @@ export default function App() {
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
   const [isAppInstalled, setIsAppInstalled] = useState(() => {
     if (typeof window === 'undefined') return false;
-    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true;
-    const savedInstalled = localStorage.getItem('pwa_installed') === 'true';
-    return Boolean(isStandalone || savedInstalled);
+    return Boolean(
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator?.standalone === true
+    );
   });
 
-  // Listen for PWA install events & standalone display mode
+  // Clean up legacy pwa_installed flag so uninstalled apps show Install again
+  useEffect(() => {
+    localStorage.removeItem('pwa_installed');
+  }, []);
+
+  // Listen for live PWA install events & standalone display mode
   useEffect(() => {
     const media = window.matchMedia?.('(display-mode: standalone)');
-    const markInstalled = () => {
-      setIsAppInstalled(true);
-      setDeferredInstallPrompt(null);
-      localStorage.setItem('pwa_installed', 'true');
-    };
 
     const handleBeforeInstall = (e) => {
       e.preventDefault();
-      if (!isAppInstalled) {
-        setDeferredInstallPrompt(e);
-      }
+      // Browser only fires beforeinstallprompt when the app is NOT currently installed
+      setIsAppInstalled(false);
+      setDeferredInstallPrompt(e);
+    };
+
+    const handleAppInstalled = () => {
+      setIsAppInstalled(true);
+      setDeferredInstallPrompt(null);
     };
 
     const handleDisplayModeChange = (e) => {
-      if (e.matches) markInstalled();
+      setIsAppInstalled(Boolean(e.matches || window.navigator?.standalone === true));
     };
 
-    if (media?.matches || window.navigator?.standalone === true) {
-      markInstalled();
-    }
-
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    window.addEventListener('appinstalled', markInstalled);
+    window.addEventListener('appinstalled', handleAppInstalled);
     media?.addEventListener?.('change', handleDisplayModeChange);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-      window.removeEventListener('appinstalled', markInstalled);
+      window.removeEventListener('appinstalled', handleAppInstalled);
       media?.removeEventListener?.('change', handleDisplayModeChange);
     };
-  }, [isAppInstalled]);
+  }, []);
 
   const handleInstallApp = async () => {
     if (!deferredInstallPrompt) return false;
@@ -68,7 +83,6 @@ export default function App() {
     const accepted = outcome === 'accepted';
     if (accepted) {
       setIsAppInstalled(true);
-      localStorage.setItem('pwa_installed', 'true');
       showNotification('BITM Contineo Tracker installed on home screen!', 'success');
     }
     setDeferredInstallPrompt(null);
@@ -127,7 +141,8 @@ export default function App() {
 
   useEffect(() => {
     if (currentUSN) {
-      fetchStudentAttendance(currentUSN);
+      const cached = readCachedStudent(currentUSN);
+      fetchStudentAttendance(currentUSN, { silent: Boolean(cached) });
     }
   }, [currentUSN]);
 
@@ -136,16 +151,17 @@ export default function App() {
     setToastType(type);
   };
 
-  async function fetchStudentAttendance(usn) {
+  async function fetchStudentAttendance(usn, { silent = false } = {}) {
     if (!usn || !usn.trim()) {
       setLoading(false);
       setShowStudentLoginModal(true);
       return;
     }
-    setLoading(true);
+    const cleanUsn = usn.trim().toUpperCase();
+    const hasCached = Boolean(readCachedStudent(cleanUsn));
+    if (!silent && !hasCached) setLoading(true);
     setLoginError(null);
     try {
-      const cleanUsn = usn.trim().toUpperCase();
       const res = await fetch(`/api/attendance/student/${cleanUsn}`);
       if (!res.ok) {
         throw new Error(`Student ${cleanUsn} not found. Please enter your correct BITM USN.`);
@@ -157,18 +173,25 @@ export default function App() {
       setStudentData(data);
       setCurrentUSN(cleanUsn);
       localStorage.setItem('student_usn', cleanUsn);
+      try {
+        localStorage.setItem(`student_data_cache:${cleanUsn}`, JSON.stringify(data));
+      } catch (e) {}
       setShowStudentLoginModal(false);
       setLoginError(null);
-      showNotification(`Attendance loaded for ${cleanUsn}`);
+      if (!silent) showNotification(`Attendance loaded for ${cleanUsn}`);
     } catch (err) {
-      setLoginError(err.message || 'Student not found. Please enter your correct BITM USN.');
-      setShowStudentLoginModal(true);
+      if (!hasCached) {
+        setLoginError(err.message || 'Student not found. Please enter your correct BITM USN.');
+        setShowStudentLoginModal(true);
+      }
     } finally {
       setLoading(false);
     }
   }
 
   const handleLogoutStudent = () => {
+    const oldUsn = localStorage.getItem('student_usn');
+    if (oldUsn) localStorage.removeItem(`student_data_cache:${oldUsn.toUpperCase()}`);
     localStorage.removeItem('student_usn');
     setCurrentUSN('');
     setStudentData(null);
@@ -248,7 +271,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 app-enter">
         {currentView === 'student' ? (
           loading ? (
             <StudentSkeleton />

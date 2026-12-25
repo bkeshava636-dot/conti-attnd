@@ -55,6 +55,15 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   </React.StrictMode>,
 );
 
+// Smoothly fade out startup splash once React mounts
+const splash = document.getElementById('app-splash');
+if (splash) {
+  requestAnimationFrame(() => {
+    splash.classList.add('splash-hidden');
+    setTimeout(() => splash.remove(), 320);
+  });
+}
+
 // Register PWA Service Worker for Mobile & Offline Support
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
