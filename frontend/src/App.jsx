@@ -84,14 +84,24 @@ export default function App() {
 
   useEffect(() => {
     const metaTheme = document.querySelector('meta[name="theme-color"]');
+    const favicon = document.getElementById('dynamic-favicon');
+    const appleIcon = document.getElementById('dynamic-apple-icon');
+    const mediaFavicons = document.querySelectorAll('link[rel="icon"][media]');
+
     if (darkMode) {
       document.documentElement.classList.add('dark');
       localStorage.setItem('theme', 'dark');
       if (metaTheme) metaTheme.setAttribute('content', '#090D0B');
+      if (favicon) favicon.setAttribute('href', '/favicon-dark.png');
+      if (appleIcon) appleIcon.setAttribute('href', '/icon-192-dark.png');
+      mediaFavicons.forEach((el) => el.setAttribute('href', '/favicon-dark.png'));
     } else {
       document.documentElement.classList.remove('dark');
       localStorage.setItem('theme', 'light');
       if (metaTheme) metaTheme.setAttribute('content', '#F4F1EA');
+      if (favicon) favicon.setAttribute('href', '/favicon-light.png');
+      if (appleIcon) appleIcon.setAttribute('href', '/icon-192.png');
+      mediaFavicons.forEach((el) => el.setAttribute('href', '/favicon-light.png'));
     }
   }, [darkMode]);
 
