@@ -19,16 +19,20 @@ function readCachedStudent(usn) {
 }
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('student'); // 'student' | 'proctor'
+  const hasProctorSession = Boolean(sessionStorage.getItem('proctor_session_token'));
+  const [currentView, setCurrentView] = useState(() => (hasProctorSession ? 'proctor' : 'student')); // 'student' | 'proctor'
   const [currentUSN, setCurrentUSN] = useState(() => localStorage.getItem('student_usn') || '');
   const [studentData, setStudentData] = useState(() => readCachedStudent(localStorage.getItem('student_usn') || ''));
   const [loading, setLoading] = useState(() => {
+    if (hasProctorSession) return false;
     const savedUsn = localStorage.getItem('student_usn');
     return Boolean(savedUsn && !readCachedStudent(savedUsn));
   });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loginError, setLoginError] = useState(null);
-  const [showStudentLoginModal, setShowStudentLoginModal] = useState(() => !localStorage.getItem('student_usn'));
+  const [showStudentLoginModal, setShowStudentLoginModal] = useState(
+    () => !localStorage.getItem('student_usn') && !hasProctorSession
+  );
   const [toastMessage, setToastMessage] = useState(null);
   const [toastType, setToastType] = useState('success');
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
