@@ -7,9 +7,10 @@
   'use strict';
 
   // Regular expressions for strict data validation
-  // VTU USN standard format: 1 digit (1-4), 2 uppercase letters, 2 digits (year), 2-3 letters (branch), 2-3 digits
-  const USN_REGEX = /\b([1-4][A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3})\b/i;
-  const COURSE_CODE_REGEX = /\b([0-9][A-Z]{2,4}[0-9]{3}[A-Z0-9]*)\b/i;
+  // Matches both standard VTU USNs (e.g. 3BR23CS001) and 1st-year BITM temporary USNs (e.g. 22BI26CS007-T)
+  const USN_REGEX = /\b(\d{1,2}[A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3}(?:-[A-Z0-9]+)?)\b/i;
+  // Matches both 1-digit prefix codes (e.g. 1BMCS301) and 3-digit prefix codes (e.g. 261BENG106, 261BPS01)
+  const COURSE_CODE_REGEX = /\b([0-9]{1,3}[A-Z]{2,5}[0-9]{2,3}[A-Z0-9]*)\b/i;
 
   // Known UI keywords to exclude when searching for student names
   const EXCLUDED_NAME_KEYWORDS = [
@@ -234,7 +235,7 @@
       const containerText = getNodeText(container);
       
       if (!usn) {
-        const match = containerText.match(/USN\s*[:\-]?\s*([1-4][A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3})/i) || containerText.match(USN_REGEX);
+        const match = containerText.match(/USN\s*[:\-]?\s*(\d{1,2}[A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3}(?:-[A-Z0-9]+)?)/i) || containerText.match(USN_REGEX);
         if (match) usn = match[1].toUpperCase();
       }
 
@@ -270,14 +271,20 @@
       });
 
       if (!usn) {
-        const usnMatch = sliceText.match(/USN\s*[:\-]?\s*([1-4][A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3})/i) || sliceText.match(USN_REGEX);
+        const usnMatch = sliceText.match(/USN\s*[:\-]?\s*(\d{1,2}[A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3}(?:-[A-Z0-9]+)?)/i) || sliceText.match(USN_REGEX);
         if (usnMatch) {
           usn = usnMatch[1].toUpperCase();
         }
       }
 
       if (!name && candidateNames.length > 0) {
-        name = candidateNames[0];
+        // Filter out lines that are just the USN or semester text, and pick the name closest to the student table
+        const cleanNames = candidateNames.filter(n => !USN_REGEX.test(n) && !/^SEM\d+$/i.test(n));
+        if (cleanNames.length > 0) {
+          name = cleanNames[cleanNames.length - 1];
+        } else {
+          name = candidateNames[candidateNames.length - 1];
+        }
       }
 
       const semMatch = sliceText.match(/(SEM\d+|\d+(?:st|nd|rd|th)?\s*Sem)/i);
@@ -408,16 +415,15 @@
       const codeMatch = codeRaw.match(COURSE_CODE_REGEX);
       const courseCode = codeMatch ? codeMatch[1].toUpperCase() : codeRaw.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
-      // Clean attendance percentage
+      // Clean attendance percentage (handles "94%" as well as "Theory : 96%, Practical : 100")
       let percentage = null;
-      const numMatch = attRaw.match(/(\d+(?:\.\d+)?)/);
-      if (numMatch) {
-        percentage = parseFloat(numMatch[1]);
-        if (percentage >= 0 && percentage <= 100) {
-          percentage = Math.round(percentage * 10) / 10;
-        } else {
-          percentage = null;
-        }
+      const allNums = Array.from(attRaw.matchAll(/(\d+(?:\.\d+)?)/g))
+        .map(m => parseFloat(m[1]))
+        .filter(n => !Number.isNaN(n) && n >= 0 && n <= 100);
+      if (allNums.length > 0) {
+        // For split Theory/Practical rows, use the stricter (lower) value so shortages are never hidden
+        const value = allNums.length > 1 ? Math.min(...allNums) : allNums[0];
+        percentage = Math.round(value * 10) / 10;
       }
 
       if (courseCode && percentage !== null) {
@@ -439,7 +445,7 @@
     let usn = container.getAttribute('data-usn') || '';
     const text = getNodeText(container);
     if (!usn) {
-      const match = text.match(/USN\s*[:\-]?\s*([1-4][A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3})/i) || text.match(USN_REGEX);
+      const match = text.match(/USN\s*[:\-]?\s*(\d{1,2}[A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3}(?:-[A-Z0-9]+)?)/i) || text.match(USN_REGEX);
       if (match) usn = match[1].toUpperCase();
     }
 

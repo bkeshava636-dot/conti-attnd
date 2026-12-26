@@ -561,8 +561,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       updateProgress(40, `Extracted ${students.length} students. Performing strict verification...`);
 
-      // Step 2: Strict Client-Side Pre-Publish Validation
-      const USN_PATTERN = /^[1-4][A-Z0-9]{2}\d{2}[A-Z0-9]{2,3}\d{2,3}$/i;
+      // Step 2: Strict Client-Side Pre-Publish Validation (matches both VTU and 1st-year BITM temp USNs)
+      const USN_PATTERN = /^\d{1,2}[A-Z0-9]{2}\d{2}[A-Z0-9]{2,3}\d{2,3}(?:-[A-Z0-9]+)?$/i;
       validStudents = [];
       const quarantinedStudents = [];
 
