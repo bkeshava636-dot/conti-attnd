@@ -623,6 +623,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
 
       let res;
+      let publishResult;
       try {
         res = await fetch(`${config.backendUrl}/api/attendance/publish`, {
           method: 'POST',
@@ -646,7 +647,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         throw new Error(errData.message || `Backend responded with HTTP ${res.status}`);
       }
 
-      const publishResult = await res.json();
+      try {
+        publishResult = await res.json();
+      } catch (bodyErr) {
+        retriable = true;
+        throw bodyErr;
+      }
       await chrome.storage.local.remove(['offlinePendingPayload']);
       checkOfflineQueueCard();
 

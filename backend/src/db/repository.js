@@ -234,7 +234,7 @@ class DataRepository {
         }
 
         // 4. Write completed import audit record in 1 round-trip
-        await this.supabase
+        const { error: importErr } = await this.supabase
           .from('imports')
           .insert({
             proctor_id: proctorId,
@@ -246,12 +246,17 @@ class DataRepository {
             logs: { errors }
           });
 
+        if (importErr) {
+          console.error('[Supabase Audit Insert Error]:', importErr.message);
+        }
+
         return {
           totalProcessed: students.length,
           successfulRecords,
           failedRecords,
           duplicatesHandled,
           errors,
+          ...(importErr ? { auditWarning: `Import audit insert failed: ${importErr.message}` } : {}),
           mode: 'supabase'
         };
 

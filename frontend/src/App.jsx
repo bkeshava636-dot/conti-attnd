@@ -144,11 +144,11 @@ export default function App() {
   const [showProctorLoginModal, setShowProctorLoginModal] = useState(false);
 
   useEffect(() => {
-    if (currentUSN) {
+    if (currentView === 'student' && currentUSN) {
       const cached = readCachedStudent(currentUSN);
       fetchStudentAttendance(currentUSN, { silent: Boolean(cached) });
     }
-  }, [currentUSN]);
+  }, [currentView, currentUSN]);
 
   const showNotification = (msg, type = 'success') => {
     setToastMessage(msg);

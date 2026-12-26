@@ -415,14 +415,32 @@
       const codeMatch = codeRaw.match(COURSE_CODE_REGEX);
       const courseCode = codeMatch ? codeMatch[1].toUpperCase() : codeRaw.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
-      // Clean attendance percentage (handles "94%" as well as "Theory : 96%, Practical : 100")
+      // Clean attendance percentage (handles "94%", "94% (47/50)", and "Theory : 96%, Practical : 100")
       let percentage = null;
-      const allNums = Array.from(attRaw.matchAll(/(\d+(?:\.\d+)?)/g))
+      const sanitizedAtt = attRaw.replace(/\d+\s*\/\s*\d+/g, ' ');
+      const pctMatches = Array.from(sanitizedAtt.matchAll(/(\d+(?:\.\d+)?)\s*%/g))
         .map(m => parseFloat(m[1]))
         .filter(n => !Number.isNaN(n) && n >= 0 && n <= 100);
-      if (allNums.length > 0) {
+      const labelledMatches = Array.from(sanitizedAtt.matchAll(/(?:theory|practical|lab|tut(?:orial)?)\s*[:\-]\s*(\d+(?:\.\d+)?)/gi))
+        .map(m => parseFloat(m[1]))
+        .filter(n => !Number.isNaN(n) && n >= 0 && n <= 100);
+
+      let candidates = [];
+      if (labelledMatches.length > 0 && pctMatches.length > 0) {
+        candidates = labelledMatches.length >= pctMatches.length ? labelledMatches : pctMatches;
+      } else if (labelledMatches.length > 0) {
+        candidates = labelledMatches;
+      } else if (pctMatches.length > 0) {
+        candidates = pctMatches;
+      } else {
+        candidates = Array.from(sanitizedAtt.matchAll(/(\d+(?:\.\d+)?)/g))
+          .map(m => parseFloat(m[1]))
+          .filter(n => !Number.isNaN(n) && n >= 0 && n <= 100);
+      }
+
+      if (candidates.length > 0) {
         // For split Theory/Practical rows, use the stricter (lower) value so shortages are never hidden
-        const value = allNums.length > 1 ? Math.min(...allNums) : allNums[0];
+        const value = candidates.length > 1 ? Math.min(...candidates) : candidates[0];
         percentage = Math.round(value * 10) / 10;
       }
 
