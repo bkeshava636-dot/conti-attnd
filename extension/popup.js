@@ -630,12 +630,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${config.proctorToken}`
           },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(20000)
         });
       } catch (netErr) {
         retriable = true;
         throw netErr;
       }
+
+      updateProgress(85, 'Saving confirmation...');
 
       if (!res.ok) {
         retriable = res.status >= 500 || [401, 403, 404, 408, 429].includes(res.status);

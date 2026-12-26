@@ -133,96 +133,118 @@ class DataRepository {
 
     if (this.useSupabase) {
       try {
-        // 1. Log import start
-        const { data: impData, error: impErr } = await this.supabase
+        // 1. Deduplicate and bulk upsert ALL students in 1 round-trip
+        const studentMap = new Map();
+        for (const st of students) {
+          const usn = st.usn.toUpperCase();
+          studentMap.set(usn, {
+            usn,
+            name: st.name,
+            semester: st.semester || semester || 'SEM03',
+            proctor_id: proctorId,
+            updated_at: timestamp
+          });
+        }
+        const uniqueStudentsPayload = Array.from(studentMap.values());
+
+        const { data: upsertedStudents, error: stErr } = await this.supabase
+          .from('students')
+          .upsert(uniqueStudentsPayload, { onConflict: 'usn' })
+          .select('id, usn');
+
+        if (stErr || !upsertedStudents) {
+          throw new Error(`Bulk student upsert failed: ${stErr?.message}`);
+        }
+
+        const studentIdByUsn = new Map();
+        for (const row of upsertedStudents) {
+          studentIdByUsn.set(row.usn.toUpperCase(), row.id);
+        }
+
+        // 2. Deduplicate and bulk upsert ALL unique subjects in 1 round-trip
+        const subjectMap = new Map();
+        for (const st of students) {
+          for (const sub of st.subjects || []) {
+            const courseCode = sub.course_code.toUpperCase();
+            if (!subjectMap.has(courseCode)) {
+              subjectMap.set(courseCode, {
+                course_code: courseCode,
+                subject_name: KNOWN_SUBJECTS[courseCode] || `Course ${courseCode}`,
+                semester: st.semester || semester || 'SEM03'
+              });
+            }
+          }
+        }
+        const uniqueSubjectsPayload = Array.from(subjectMap.values());
+
+        const subjectIdByCode = new Map();
+        if (uniqueSubjectsPayload.length > 0) {
+          const { data: upsertedSubjects, error: subjErr } = await this.supabase
+            .from('subjects')
+            .upsert(uniqueSubjectsPayload, { onConflict: 'course_code' })
+            .select('id, course_code');
+
+          if (subjErr || !upsertedSubjects) {
+            throw new Error(`Bulk subject upsert failed: ${subjErr?.message}`);
+          }
+          for (const row of upsertedSubjects) {
+            subjectIdByCode.set(row.course_code.toUpperCase(), row.id);
+          }
+        }
+
+        // 3. Deduplicate and bulk upsert ALL attendance rows in 1 round-trip
+        const attendanceMap = new Map();
+        for (const st of students) {
+          const usn = st.usn.toUpperCase();
+          const studentId = studentIdByUsn.get(usn);
+          if (!studentId) {
+            failedRecords++;
+            errors.push({ usn, error: 'Missing student ID after upsert' });
+            continue;
+          }
+
+          for (const sub of st.subjects || []) {
+            const courseCode = sub.course_code.toUpperCase();
+            const subjectId = subjectIdByCode.get(courseCode);
+            if (!subjectId) continue;
+
+            const attKey = `${studentId}_${subjectId}_${academicPeriod}`;
+            attendanceMap.set(attKey, {
+              student_id: studentId,
+              subject_id: subjectId,
+              attendance_percentage: sub.attendance_percentage,
+              cie_info: sub.cie || 'N/A',
+              academic_period: academicPeriod,
+              updated_at: timestamp
+            });
+          }
+
+          successfulRecords++;
+        }
+
+        const attendancePayload = Array.from(attendanceMap.values());
+        if (attendancePayload.length > 0) {
+          const { error: attErr } = await this.supabase
+            .from('attendance')
+            .upsert(attendancePayload, { onConflict: 'student_id,subject_id,academic_period' });
+
+          if (attErr) {
+            throw new Error(`Bulk attendance upsert failed: ${attErr.message}`);
+          }
+        }
+
+        // 4. Write completed import audit record in 1 round-trip
+        await this.supabase
           .from('imports')
           .insert({
             proctor_id: proctorId,
             total_students: students.length,
             academic_period: academicPeriod,
-            status: 'PROCESSING'
-          })
-          .select()
-          .single();
-
-        const importId = impData?.id;
-
-        // 2. Process each student
-        for (const st of students) {
-          try {
-            // Upsert student
-            const { data: studentRecord, error: stErr } = await this.supabase
-              .from('students')
-              .upsert({
-                usn: st.usn.toUpperCase(),
-                name: st.name,
-                semester: st.semester || semester || 'SEM03',
-                proctor_id: proctorId,
-                updated_at: timestamp
-              }, { onConflict: 'usn' })
-              .select('id')
-              .single();
-
-            if (stErr || !studentRecord) {
-              throw new Error(`Failed to upsert student ${st.usn}: ${stErr?.message}`);
-            }
-
-            const studentId = studentRecord.id;
-
-            // Upsert each subject attendance
-            for (const sub of st.subjects) {
-              // Ensure subject exists in subjects table
-              const courseCode = sub.course_code.toUpperCase();
-              const subjectName = KNOWN_SUBJECTS[courseCode] || `Course ${courseCode}`;
-
-              const { data: subjRecord } = await this.supabase
-                .from('subjects')
-                .upsert({
-                  course_code: courseCode,
-                  subject_name: subjectName,
-                  semester: st.semester || 'SEM03'
-                }, { onConflict: 'course_code' })
-                .select('id')
-                .single();
-
-              if (subjRecord?.id) {
-                // Upsert attendance
-                const { error: attErr } = await this.supabase
-                  .from('attendance')
-                  .upsert({
-                    student_id: studentId,
-                    subject_id: subjRecord.id,
-                    attendance_percentage: sub.attendance_percentage,
-                    cie_info: sub.cie || 'N/A',
-                    academic_period: academicPeriod,
-                    updated_at: timestamp
-                  }, { onConflict: 'student_id,subject_id,academic_period' });
-
-                if (attErr) {
-                  throw new Error(`Attendance error for ${courseCode}: ${attErr.message}`);
-                }
-              }
-            }
-
-            successfulRecords++;
-          } catch (stErr) {
-            failedRecords++;
-            errors.push({ usn: st.usn, error: stErr.message });
-          }
-        }
-
-        // Finalize import record
-        if (importId) {
-          await this.supabase
-            .from('imports')
-            .update({
-              successful_records: successfulRecords,
-              failed_records: failedRecords,
-              status: failedRecords === 0 ? 'COMPLETED' : 'COMPLETED_WITH_ERRORS',
-              logs: { errors }
-            })
-            .eq('id', importId);
-        }
+            successful_records: successfulRecords,
+            failed_records: failedRecords,
+            status: failedRecords === 0 ? 'COMPLETED' : 'COMPLETED_WITH_ERRORS',
+            logs: { errors }
+          });
 
         return {
           totalProcessed: students.length,
@@ -234,8 +256,11 @@ class DataRepository {
         };
 
       } catch (sbErr) {
-        console.error('[Supabase Error] Falling back to local store:', sbErr.message);
-        // Fall back to local storage if Supabase fails mid-flight
+        console.error('[Supabase Bulk Sync Error]:', sbErr.message);
+        if (process.env.VERCEL) {
+          throw sbErr;
+        }
+        // Fall back to local storage only in local dev
       }
     }
 
