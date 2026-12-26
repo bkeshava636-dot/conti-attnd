@@ -438,15 +438,30 @@ class DataRepository {
 
     if (this.useSupabase) {
       try {
-        const { data: proctor, error } = await this.supabase
-          .from('proctors')
-          .select('id, name, email, department, role, passkey_hash, sync_key_hash, active')
-          .or(`id.eq.${cleanId},email.eq.${cleanId}`)
-          .eq('active', true)
-          .maybeSingle();
+        // Query explicitly by email or id (avoids PostgREST .or() parsing issues with @ / . / special chars)
+        let proctor = null;
+        if (cleanId.includes('@')) {
+          const { data, error } = await this.supabase
+            .from('proctors')
+            .select('id, name, email, department, role, passkey_hash, sync_key_hash, active')
+            .eq('email', cleanId)
+            .eq('active', true)
+            .maybeSingle();
+          if (error) console.error('[Supabase authenticateProctor email error]:', error.message);
+          proctor = data;
+        } else {
+          const { data, error } = await this.supabase
+            .from('proctors')
+            .select('id, name, email, department, role, passkey_hash, sync_key_hash, active')
+            .eq('id', cleanId)
+            .eq('active', true)
+            .maybeSingle();
+          if (error) console.error('[Supabase authenticateProctor id error]:', error.message);
+          proctor = data;
+        }
 
-        if (!error && proctor) {
-          const validPasskey = verifyPasskey(cleanKey, proctor.passkey_hash);
+        if (proctor) {
+          const validPasskey = verifyPasskey(cleanKey, proctor.passkey_hash) || verifyPasskey(String(secretKey), proctor.passkey_hash);
           const validSyncKey = proctor.sync_key_hash && proctor.sync_key_hash === hashSyncKey(cleanKey);
           if (validPasskey || validSyncKey) {
             return {
@@ -565,7 +580,7 @@ class DataRepository {
   async createProctor({ name, email, department = 'Computer Science & Engineering', passkey }) {
     const cleanName = String(name || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanPasskey = String(passkey || '');
+    const cleanPasskey = String(passkey || '').trim();
 
     if (!cleanName || !cleanEmail || !cleanPasskey) {
       const err = new Error('Name, email, and password are required.');
